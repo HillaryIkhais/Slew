@@ -1,0 +1,19 @@
+{
+  "name": "gapline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GAPLINE — Phoenix weekend-gap protection for stock & ETF perpetuals. Calculates exposure under price-reopening shocks and builds Phoenix-native reduce-only orders.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.95.0"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8"
+  },
+  "type": "module"
+}

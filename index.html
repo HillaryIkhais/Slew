@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GAPLINE — Phoenix stop-loss exitability guard</title>
+  <link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <div class="logo">GAPLINE<span> · Phoenix exitability guard</span></div>
+      <div class="tagline">Stop-loss exit simulation · Corrective reduce-only orders · Proof record</div>
+    </div>
+    <div class="status">
+      <span id="mode-dot" class="dot mock">● MOCK</span>
+      <span id="mode-label">Mock (fixtures)</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button id="connect-btn" class="btn">Connect Phoenix</button>
+      <button id="analyze-btn" class="btn primary">Analyze exitability</button>
+      <button id="refresh-btn" class="btn">Reset</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <main>
+    <div class="connect-bar">
+      <strong>How GAPLINE works:</strong>
+      <ol style="margin:0;padding-left:18px;font-size:12px;color:var(--text-muted)">
+        <li>Connect to Phoenix — read positions, stop-loss conditions, and the live order book.</li>
+        <li>Run exitability analysis — simulate whether each stop-loss fills within its slippage band.</li>
+        <li>Review corrective reduce-only orders for the unsafe remainder that would stay exposed.</li>
+        <li>Sign and submit — one signed corrective transaction per unsafe position.</li>
+        <li>Reconcile the fill and produce a transaction-backed proof record of exposure removed.</li>
+      </ol>
+      <p style="font-size:11px;color:var(--text-muted);margin-top:8px">
+        Default mode is <strong>mock</strong> (deterministic fixtures, no mainnet). Switch to live only with real Phoenix API credentials and a real trader account.
+      </p>
+    </div>
+
+    <section>
+      <h2 class="section-title"><span class="icon">💼</span>Account &amp; positions</h2>
+      <div id="account-summary"></div>
+      <div id="positions-table"></div>
+    </section>
+
+    <section>
+      <h2 class="section-title"><span class="icon">🛑</span>Stop-loss exitability analysis</h2>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+        Phoenix stop-losses submit market orders with a slippage cap (default 10%). The trigger price is not a guaranteed execution price. GAPLINE simulates how much of each position actually fills against the live order book, and how much remains exposed to liquidation.
+      </p>
+      <div id="exitability-table"></div>
+    </section>
+
+    <section>
+      <h2 class="section-title"><span class="icon">⚠️</span>Recommended corrective reduce-only orders</h2>
+      <div id="recommendations"></div>
+    </section>
+
+    <section id="history-section">
+      <h2 class="section-title"><span class="icon">📜</span>Liquidation event history</h2>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+        Structured Phoenix liquidation events for evidence-backed history — not invented failure scenarios.
+      </p>
+      <div id="history-box"></div>
+    </section>
+
+    <section id="proof-section">
+      <div id="proof-box"></div>
+    </section>
+  </main>
+
+  <div class="hint">
+    GAPLINE is a product-demo build for the Solana/Phoenix hackathon (closes Dec 8, 10:00pm WAT).
+    The core question: <em>if my stop-loss triggers right now, will I actually get out before liquidation?</em>
+    Live mainnet signing requires Phoenix API credentials + Rise SDK integration (see src/phoenix-client.js, src/order.js).
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
