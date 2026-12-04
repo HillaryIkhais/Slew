@@ -1,8 +1,8 @@
 {
-  "name": "gapline",
+  "name": "slew",
   "version": "0.1.0",
   "private": true,
-  "description": "GAPLINE — Phoenix weekend-gap protection for stock & ETF perpetuals. Calculates exposure under price-reopening shocks and builds Phoenix-native reduce-only orders.",
+  "description": "SLEW — Phoenix stop-loss exitability guard. Simulates stop-loss execution against live order book liquidity and builds corrective reduce-only orders.",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",

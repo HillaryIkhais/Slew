@@ -1,7 +1,7 @@
 /**
  * reconcile.js — Fill reconciliation and price-transition recording.
  *
- * GAPLINE's non-negotiable proof is:
+ * SLEW's non-negotiable proof is:
  *   1. one real Phoenix account,
  *   2. one signed reduce-only transaction,
  *   3. a recorded price transition.

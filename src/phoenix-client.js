@@ -1,17 +1,17 @@
 /**
  * phoenix-client.js — Phoenix API client adapter.
  *
- * GAPLINE needs Phoenix market data, trader state, funding and fills, plus the
+ * SLEW needs Phoenix market data, trader state, funding and fills, plus the
  * Rise SDK for building orders and margin calculations.
  *
- * This module defines the interface GAPLINE depends on. Two implementations
+ * This module defines the interface SLEW depends on. Two implementations
  * are provided:
  *  - PhoenixMockClient — deterministic fixture-backed client for development,
  *    testing and demos (no API key required).
  *  - PhoenixLiveClient — skeleton for wiring to real Phoenix APIs once
  *    credentials and a real trader account are available.
  *
- * The rest of GAPLINE only imports `createPhoenixClient`, so swapping in the
+ * The rest of SLEW only imports `createPhoenixClient`, so swapping in the
  * live client is a one-line change.
  */
 
@@ -46,7 +46,7 @@ export class PhoenixAccountState {
 }
 
 /**
- * Interface that GAPLINE depends on.
+ * Interface that SLEW depends on.
  * @interface PhoenixClient
  */
 export class PhoenixClient {
@@ -160,7 +160,7 @@ export class PhoenixMockClient extends PhoenixClient {
  *   3. Integrate the Rise SDK for order building and margin calculation.
  *   4. Sign and submit reduce-only orders via the trader's wallet.
  *
- * Until credentials exist, this client throws on every call so GAPLINE never
+ * Until credentials exist, this client throws on every call so SLEW never
  * silently sends fake orders to mainnet.
  */
 export class PhoenixLiveClient extends PhoenixClient {

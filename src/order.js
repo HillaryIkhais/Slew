@@ -2,7 +2,7 @@
  * order.js — Reduce-only order construction for Phoenix via the Rise SDK.
  *
  * Phoenix supports reduce-only orders. Rise SDK provides order building and
- * margin calculation. This module defines the order shape GAPLINE submits and
+ * margin calculation. This module defines the order shape SLEW submits and
  * a builder that converts a risk-reduction recommendation into a
  * Phoenix-ready reduce-only order.
  *
@@ -35,7 +35,7 @@ export function buildReduceOnlyOrder(recommendation) {
     side: recommendation.side,
     size: recommendation.size,
     type: 'reduce_only',
-    clientOrderId: `gapline_${Date.now()}`,
+    clientOrderId: `slew_${Date.now()}`,
     createdAt: new Date().toISOString(),
   }
 }

@@ -1,5 +1,5 @@
 /**
- * exitability-report.js — Exitability Report for GAPLINE.
+ * exitability-report.js — Exitability Report for SLEW.
  *
  * Generates a structured report answering: "If my stop-loss triggers right
  * now, will I actually get out before liquidation?"

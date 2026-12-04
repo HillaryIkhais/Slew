@@ -1,5 +1,5 @@
 /**
- * liquidity-waterfall.js — Order book liquidity waterfall for GAPLINE.
+ * liquidity-waterfall.js — Order book liquidity waterfall for SLEW.
  *
  * Renders a waterfall of executable quantity at each price level within
  * the slippage cap, showing exactly how much of a stop-loss can fill

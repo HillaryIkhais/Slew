@@ -25,7 +25,7 @@ import {
  * @property {number} shockPct — price change as fraction
  */
 
-/** Default shock scenarios evaluated by GAPLINE. */
+/** Default shock scenarios evaluated by SLEW. */
 export const DEFAULT_SHOCK_SCENARIOS = [
   { label: 'Reopen -5%', shockPct: -0.05 },
   { label: 'Reopen -10%', shockPct: -0.10 },

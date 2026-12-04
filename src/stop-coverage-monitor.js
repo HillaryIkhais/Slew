@@ -1,5 +1,5 @@
 /**
- * stop-coverage-monitor.js — Continuous stop coverage monitoring for GAPLINE.
+ * stop-coverage-monitor.js — Continuous stop coverage monitoring for SLEW.
  *
  * A stop that was safe when placed might no longer be executable when the
  * order book thins. This module monitors coverage deterioration and flags

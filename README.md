@@ -1,4 +1,4 @@
-# GAPLINE — Phoenix stop-loss exitability guard
+# SLEW — Phoenix stop-loss exitability guard
 
 **Hackathon:** Solana / Phoenix — $50,000 main prize pool ($9,900 first place)
 **Build window closes:** December 8, 10:00pm WAT
@@ -9,13 +9,13 @@
 
 Phoenix's own documentation warns that a stop-loss submits a market order with a slippage limit (10% by default). **The trigger price is not a guaranteed execution price.** The order can fill differently, partially, or fail to fill entirely — leaving the trader exposed to liquidation even though their stop "triggered."
 
-## The core question GAPLINE answers
+## The core question SLEW answers
 
 **"If my stop-loss triggers right now, will I actually get out before liquidation?"**
 
 Not by comparing two prices. By evaluating execution conditions against the live order book.
 
-## What GAPLINE does
+## What SLEW does
 
 1. **Connects** to a Phoenix trader account — reads positions, collateral, margin, open orders, and stop-loss conditions.
 2. **Reads the live order book** — bids and asks with available liquidity at each price level.
@@ -35,19 +35,19 @@ A read-only liquidation calculator is not enough — the product must demonstrat
 
 ## Why this competitive position
 
-| Competitor | What it does | Where GAPLINE differs |
+| Competitor | What it does | Where SLEW differs |
 |------------|--------------|----------------------|
-| [Tetherline](https://github.com/Kaikidus717/Tetherline) | On-chain risk enforcement for AI agents executing Phoenix orders | GAPLINE protects human traders' existing positions and tests whether their exits are actually executable |
-| [AEGIS](https://github.com/xDi8blox/aegis-terminal) | Hedges perps with prediction-market positions | GAPLINE addresses failed execution, not another price-outcome hedge |
-| [StrikePulse](https://github.com/HasanAsgap/strikepulse) | Rolling price-strike markets with Pyth resolution | GAPLINE works with actual position and order execution state |
-| [PerpMetric](https://perpmetric.xyz/) | Weekend gap monitoring on Hyperliquid | GAPLINE is an actionable Phoenix exitability product, not another gap monitor |
+| [Tetherline](https://github.com/Kaikidus717/Tetherline) | On-chain risk enforcement for AI agents executing Phoenix orders | SLEW protects human traders' existing positions and tests whether their exits are actually executable |
+| [AEGIS](https://github.com/xDi8blox/aegis-terminal) | Hedges perps with prediction-market positions | SLEW addresses failed execution, not another price-outcome hedge |
+| [StrikePulse](https://github.com/HasanAsgap/strikepulse) | Rolling price-strike markets with Pyth resolution | SLEW works with actual position and order execution state |
+| [PerpMetric](https://perpmetric.xyz/) | Weekend gap monitoring on Hyperliquid | SLEW is an actionable Phoenix exitability product, not another gap monitor |
 
 Tetherline is serious (14 LiteSVM tests, 30 TypeScript tests) but reports no live trading on devnet and its hosted UI is still planned. The differentiation has to be **execution evidence** — signed corrective orders with reconciled fills.
 
 ## Project structure
 
 ```
-gapline/
+slew/
 ├── package.json          # Vite + @solana/web3.js
 ├── vite.config.js
 ├── index.html
@@ -70,7 +70,7 @@ gapline/
 ## Getting started
 
 ```bash
-cd /Users/ikhaisoshuare/Downloads/HOBBY/gapline
+cd /Users/ikhaisoshuare/Downloads/HOBBY/slew
 npm install
 npm run dev
 ```
@@ -93,7 +93,7 @@ To sign real corrective reduce-only orders on Phoenix mainnet:
 4. Sign and submit reduce-only orders via the trader's wallet.
 5. Switch `createPhoenixClient({ live: true })` with credentials.
 
-Until credentials exist, the live client throws on every call — GAPLINE never silently sends fake orders to mainnet.
+Until credentials exist, the live client throws on every call — SLEW never silently sends fake orders to mainnet.
 
 ## Test results
 
@@ -108,12 +108,12 @@ All 5 test files pass (0 failures).
 
 ## Key constraints from the register
 
-- **SPUR / ALIBI / VERITY** — Celo entries predating the Nov 20 build start are not eligible. GAPLINE is a fresh Solana/Phoenix build, so this doesn't apply.
-- **WAIVE** — Netlify's Dec 1 new-app rule doesn't apply; GAPLINE is new for this hackathon.
-- **MORPH** — Base stock finance has established competitors (Coinbase tokenized stocks, Aave Equities Hub). GAPLINE attacks a different, Phoenix-specific execution failure, not a crowded stock-backed-loan dashboard.
-- **RUSE / PATCHPAY** — Binance Agent ID requires 30 distinct Agent ID addresses. GAPLINE doesn't depend on Binance distribution.
-- **HUBPASS** — Conditional on Warri Tech Hub participation; not being pursued in parallel with GAPLINE.
+- **SPUR / ALIBI / VERITY** — Celo entries predating the Nov 20 build start are not eligible. SLEW is a fresh Solana/Phoenix build, so this doesn't apply.
+- **WAIVE** — Netlify's Dec 1 new-app rule doesn't apply; SLEW is new for this hackathon.
+- **MORPH** — Base stock finance has established competitors (Coinbase tokenized stocks, Aave Equities Hub). SLEW attacks a different, Phoenix-specific execution failure, not a crowded stock-backed-loan dashboard.
+- **RUSE / PATCHPAY** — Binance Agent ID requires 30 distinct Agent ID addresses. SLEW doesn't depend on Binance distribution.
+- **HUBPASS** — Conditional on Warri Tech Hub participation; not being pursued in parallel with SLEW.
 
 ## Decision
 
-Per the hackathon register, GAPLINE (exitability guard) is rank #1: build first. Its main risk is getting a real eligible Phoenix trader to demonstrate the account-specific workflow and signed transaction — not the product concept. The stop-loss execution-failure framing is the stronger wedge; the original weekend-gap framing is too easy to imitate and should not be claimed as a winning advantage.
+Per the hackathon register, SLEW (exitability guard) is rank #1: build first. Its main risk is getting a real eligible Phoenix trader to demonstrate the account-specific workflow and signed transaction — not the product concept. The stop-loss execution-failure framing is the stronger wedge; the original weekend-gap framing is too easy to imitate and should not be claimed as a winning advantage.

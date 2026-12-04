@@ -1,4 +1,4 @@
-# GAPLINE — Evidence Package
+# SLEW — Evidence Package
 
 ## Submission deadline: December 8, 10:00pm WAT (Solana)
 
@@ -66,6 +66,6 @@ reconcile.test.js     ✓
 - [ ] Deployed program/contract (if applicable)
 
 ## Important notes
-- Do NOT bolt on PREDICT just for the $1,000 bounty — GAPLINE belongs in the $50,000 main competition
-- Tetherline is the main competitor (execution guard for AI agents) — GAPLINE's differentiator is protecting human traders' existing stop-losses
+- Do NOT bolt on PREDICT just for the $1,000 bounty — SLEW belongs in the $50,000 main competition
+- Tetherline is the main competitor (execution guard for AI agents) — SLEW's differentiator is protecting human traders' existing stop-losses
 - The main risk is getting a real eligible Phoenix trader to demonstrate the workflow

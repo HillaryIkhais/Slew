@@ -34,11 +34,11 @@ assert.strictEqual(transition.jumpPct < 0, true, 'downward jump is negative')
 // ---------------------------------------------------------------------------
 
 const fill = reconcileFill(
-  { clientOrderId: 'gapline_1', symbol: 'ANT-PERP', side: 'sell', size: 300 },
+  { clientOrderId: 'slew_1', symbol: 'ANT-PERP', side: 'sell', size: 300 },
   { filledSize: 300, fillPrice: 90.50, txSignature: 'sig_abc123' }
 )
 
-assert.strictEqual(fill.orderId, 'gapline_1')
+assert.strictEqual(fill.orderId, 'slew_1')
 assert.strictEqual(fill.symbol, 'ANT-PERP')
 assert.strictEqual(fill.side, 'sell')
 assert.strictEqual(fill.requestedSize, 300)

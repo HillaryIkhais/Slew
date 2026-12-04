@@ -1,5 +1,5 @@
 /**
- * main.js — GAPLINE exitability guard application orchestration.
+ * main.js — SLEW exitability guard application orchestration.
  *
  * Core question: "If my stop-loss triggers right now, will I actually get
  * out before liquidation?"
@@ -585,7 +585,7 @@ function buildDemoProof(orderSpec) {
   )
 
   const fill = reconcileFill(
-    { symbol: orderSpec.symbol, side: orderSpec.side, size: orderSpec.size, clientOrderId: 'gapline_demo' },
+    { symbol: orderSpec.symbol, side: orderSpec.side, size: orderSpec.size, clientOrderId: 'slew_demo' },
     { filledSize: orderSpec.size, fillPrice: 90.50, txSignature: 'demo_tx_' + Math.random().toString(36).slice(2, 12) }
   )
 
