@@ -187,9 +187,45 @@ export class PhoenixLiveClient extends PhoenixClient {
   }
 
   async getMarketData(symbol) {
-    throw new Error(
-      'PhoenixLiveClient.getMarketData not yet wired. Implement authenticated Phoenix REST call.'
-    )
+    // Phoenix provides public market data via REST API.
+    try {
+      const res = await fetch(`https://perp-api.phoenix.trade/v1/markets/${symbol}`)
+      if (!res.ok) throw new Error(`Phoenix market API: ${res.status}`)
+      const data = await res.json()
+      return {
+        symbol,
+        markPrice: Number(data.markPrice || data.price || 0),
+        indexPrice: Number(data.indexPrice || data.markPrice || data.price || 0),
+        fundingRate: Number(data.fundingRate || 0),
+        priceBand: data.priceBand
+          ? { lower: Number(data.priceBand.lower), upper: Number(data.priceBand.upper) }
+          : null,
+      }
+    } catch (err) {
+      throw new Error(
+        `PhoenixLiveClient.getMarketData failed: ${err.message}. Check network and symbol.`
+      )
+    }
+  }
+
+  async getOrderBook(symbol) {
+    // Phoenix provides public market data and order book via REST API.
+    // No credentials required for read-only market data.
+    try {
+      const res = await fetch(`https://perp-api.phoenix.trade/v1/orderbook/${symbol}`)
+      if (!res.ok) throw new Error(`Phoenix orderbook API: ${res.status}`)
+      const data = await res.json()
+      return {
+        symbol,
+        timestamp: data.timestamp || new Date().toISOString(),
+        bids: (data.bids || []).map((b) => ({ price: Number(b[0]), size: Number(b[1]) })),
+        asks: (data.asks || []).map((a) => ({ price: Number(a[0]), size: Number(a[1]) })),
+      }
+    } catch (err) {
+      throw new Error(
+        `PhoenixLiveClient.getOrderBook failed: ${err.message}. Check network and symbol.`
+      )
+    }
   }
 
   async getFills(symbol, limit = 50) {

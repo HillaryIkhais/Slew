@@ -128,7 +128,7 @@ export function exposureDifference(originalPosition, reducedSize, markPrice) {
  * @param {PriceTransition} transition
  * @param {FillReconciliation} fill
  * @param {ExposureSnapshot} exposure
- * @param {Object} riskContext — { symbol, positionSize, stopTrigger, executableSize, remainingSize, riskLevel, hasExitabilitySimulation }
+ * @param {Object} riskContext — { symbol, positionSize, stopTrigger, executableSize, remainingSize, riskLevel, hasExitabilitySimulation, isDemo }
  * @returns {Object} proof record
  */
 export function buildProofRecord(transition, fill, exposure, riskContext = {}) {
@@ -145,7 +145,9 @@ export function buildProofRecord(transition, fill, exposure, riskContext = {}) {
     exposure,
     riskContext,
     // The "non-negotiable proof" booleans
-    hasSignedTransaction: !!fill.txSignature,
+    // isDemo flags demo/mock records that must never be presented as real fills/signatures
+    isDemo: !!riskContext.isDemo,
+    hasSignedTransaction: !!riskContext.isDemo ? false : !!fill.txSignature,
     hasPriceTransition: transition.jumpPct !== 0,
     hasFillReconciliation: fill.filledSize > 0,
     hasExitabilitySimulation: !!riskContext.hasExitabilitySimulation,

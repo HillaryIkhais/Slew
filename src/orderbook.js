@@ -127,7 +127,7 @@ import { liquidationPrice } from './margin.js'
 export function simulateStopExit(position, book, stop) {
   const triggerPrice = stop.triggerPrice
   const slippageCap = stop.slippageCap ?? 0.10
-  const size = position.size
+  const size = stop.size ?? position.size
 
   if (!triggerPrice || triggerPrice <= 0) {
     return {

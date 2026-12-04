@@ -71,7 +71,7 @@ const sellPartial = simulateMarketSell(thinBook, 91.00, 0.10, 1000)
 assert.strictEqual(sellPartial.executableSize, 200, 'only 200 executable within band')
 assert.strictEqual(sellPartial.remainingSize, 800, '800 remains exposed')
 assert.strictEqual(sellPartial.fullyFilled, false, 'not fully filled')
-assert.ok(sellPartial.slippageFloor = 81.90, 'slippage floor set') // eslint-disable-line no-self-assign
+assert.strictEqual(sellPartial.slippageFloor, 81.90, 'slippage floor set')
 
 // No fill — all liquidity below slippage floor
 const noFillBook = {

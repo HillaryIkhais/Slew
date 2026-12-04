@@ -393,7 +393,13 @@ function renderProof(record) {
     { label: 'Fill reconciliation', ok: record.hasFillReconciliation },
   ]
 
+  const demoBanner = record.isDemo
+    ? `<div style="background:rgba(251,191,36,0.2);border:1px solid rgba(251,191,36,0.4);border-radius:6px;padding:8px;margin-bottom:12px;font-size:12px;color:#fbbf24;font-weight:700">⚠️ DEMO RECORD — mock signature, not a real onchain transaction. Switch to live mode with Phoenix credentials to sign on mainnet.</div>`
+    : ''
+
   el.proofBox.innerHTML = `
+    ${demoBanner}
+    <h2><span class="icon">📋</span>Proof record</h2>
     <h2><span class="icon">📋</span>Proof record</h2>
     <div class="grid" style="grid-template-columns: 1fr;">
       <div class="card" style="margin-bottom:12px">
@@ -599,12 +605,13 @@ function buildDemoProof(orderSpec) {
     executableSize: result ? result.executableSize : 0,
     remainingSize: result ? result.remainingSize : 0,
     riskLevel: result ? result.riskLevel : 'unknown',
-    hasSignedTransaction: true,
+    hasSignedTransaction: false,
     hasExitabilitySimulation: true,
     hasFillReconciliation: true,
+    isDemo: true,
   })
   renderProof(proofRecord)
-  setToast('Demo proof record built (mock mode — not mainnet)', 'info')
+  setToast('Demo proof record built (mock mode — not mainnet, not a real signature)', 'warning')
 }
 
 // ---------------------------------------------------------------------------
