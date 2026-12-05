@@ -65,7 +65,10 @@ export function simulateMarketSell(book, referencePrice, slippageCap = 0.10, max
     remainingSize,
     filledLevels,
     slippageFloor,
-    fullyFilled: remainingSize <= 0,
+    // A fill is "complete" when the shortfall is floating-point dust, not
+    // literally zero. Without the epsilon a 100.0% fill is reported as
+    // partial, which would be a false claim in the audit.
+    fullyFilled: remainingSize <= maxSize * 1e-9,
   }
 }
 
@@ -109,7 +112,8 @@ export function simulateMarketBuy(book, referencePrice, slippageCap = 0.10, maxS
     remainingSize,
     filledLevels,
     slippageCeil,
-    fullyFilled: remainingSize <= 0,
+    // See simulateMarketSell: treat floating-point dust as a complete fill.
+    fullyFilled: remainingSize <= maxSize * 1e-9,
   }
 }
 

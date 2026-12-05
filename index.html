@@ -1,237 +1,222 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SLEW — a stop price is not a fill</title>
-  <link rel="stylesheet" href="src/style.css" />
-  <style>
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .form-group label {
-      display: block;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-    .form-group input, .form-group select {
-      width: 100%;
-      background: var(--surface-hover);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 6px;
-      padding: 8px 10px;
-      font-size: 14px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .verdict {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .metric {
-      background: var(--surface-hover);
-      border-radius: 8px;
-      padding: 12px 14px;
-    }
-    .metric-label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-    .metric-value {
-      font-size: 22px;
-      font-weight: 700;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .metric-value.safe { color: var(--success); }
-    .metric-value.warning { color: var(--warning); }
-    .metric-value.danger { color: var(--danger); }
-    .banner {
-      border-radius: 8px;
-      padding: 12px 14px;
-      font-size: 13px;
-      margin-bottom: 14px;
-      line-height: 1.5;
-    }
-    .banner.danger { background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.35); color: #fecaca; }
-    .banner.success { background: rgba(74,222,128,0.12); border: 1px solid rgba(74,222,128,0.35); color: #bbf7d0; }
-    .banner.info { background: rgba(34,211,238,0.10); border: 1px solid rgba(34,211,238,0.30); color: #a5f3fc; }
-    .banner.warning { background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.35); color: #fde68a; }
-    .banner b { color: #fff; }
-    .source-line {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      color: var(--text-muted);
-      word-break: break-all;
-    }
-    .depth-bar {
-      height: 6px;
-      border-radius: 3px;
-      background: rgba(34,211,238,0.35);
-      margin-top: 3px;
-    }
-    .depth-bar.ask { background: rgba(248,113,113,0.4); }
-    .book-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    @media (max-width: 800px) { .book-cols { grid-template-columns: 1fr; } }
-    .waterfall {
-      display: flex;
-      gap: 2px;
-      height: 26px;
-      margin: 8px 0 6px;
-    }
-    .waterfall div {
-      border-radius: 3px;
-      font-size: 10px;
-      color: #062a33;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      font-weight: 700;
-    }
-    .wf-fill { background: rgba(74,222,128,0.75); }
-    .wf-residual { background: rgba(248,113,113,0.75); color: #fff; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .muted { color: var(--text-muted); }
-    .tiny { font-size: 11px; }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="header-left">
-      <div class="logo">SLEW<span> · Phoenix exitability guard</span></div>
-      <div class="tagline">A stop-loss trigger is not a fill. SLEW checks the live book.</div>
-    </div>
-    <div class="status">
-      <span id="mode-dot" class="dot live">● LIVE MARKET DATA</span>
-      <span id="mode-label">Phoenix public REST API — no credentials</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-muted)">
-      <label style="display:flex;align-items:center;gap:4px;cursor:pointer;margin:0">
-        <input id="refresh-toggle" type="checkbox" checked />
-        Auto-refresh book (10s)
-      </label>
-    </div>
-    <div style="display:flex;align-items:center;gap:8px">
-      <button id="load-book-btn" class="btn primary">Load live Phoenix book</button>
-      <button id="reset-btn" class="btn">Reset</button>
-    </div>
-  </header>
-
-  <div id="toast" class="toast"></div>
-
-  <main>
-    <div class="connect-bar" style="display:block">
-      <strong>The question SLEW answers:</strong>
-      <span style="color:var(--text-muted);font-size:13px">
-        Your stop-loss triggered. How much of your position actually closed — and how much is still exposed to liquidation?
-      </span>
-      <p style="font-size:11px;color:var(--text-muted);margin-top:8px">
-        Phoenix submits stop-losses as market orders with a slippage cap (default 10%). The trigger price is
-        <em>not</em> a guaranteed execution price. SLEW walks the real L2 order book and computes what can actually fill.
-        Order book and market data come from Phoenix's public REST API. SLEW proposes corrective orders — it never
-        claims a signature it did not create.
-      </p>
-    </div>
-
-    <section>
-      <h2 class="section-title"><span class="icon">1️⃣</span>Your position and your stop</h2>
-      <div class="card">
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Market (Phoenix symbol)</label>
-            <select id="symbol"></select>
-          </div>
-          <div class="form-group">
-            <label>Position side</label>
-            <select id="side">
-              <option value="long">Long</option>
-              <option value="short">Short</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Position size (contracts)</label>
-            <input id="size" type="number" step="any" min="0" />
-          </div>
-          <div class="form-group">
-            <label>Entry price (USDC)</label>
-            <input id="entryPrice" type="number" step="any" min="0" />
-          </div>
-          <div class="form-group">
-            <label>Stop trigger price (USDC)</label>
-            <input id="triggerPrice" type="number" step="any" min="0" />
-          </div>
-          <div class="form-group">
-            <label>Stop slippage cap (%)</label>
-            <input id="slippageCap" type="number" step="any" min="0.1" value="10" />
-          </div>
-          <div class="form-group">
-            <label>Collateral posted (USDC)</label>
-            <input id="collateral" type="number" step="any" min="0" />
-          </div>
-          <div class="form-group">
-            <label>Venue liquidation price (optional)</label>
-            <input id="venueLiq" type="number" step="any" min="0" placeholder="leave blank = SLEW estimate" />
-          </div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SLEW — a stop that triggers is not a stop that fills</title>
+    <meta
+      name="description"
+      content="SLEW reads the live Phoenix order book and shows whether a triggered stop-loss can actually close your position."
+    />
+    <link rel="stylesheet" href="src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="masthead">
+        <div class="brand">
+          <span class="brand__mark">SLEW</span>
+          <span class="brand__sub">Phoenix exitability guard</span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button id="load-book-btn-2" class="btn primary">Load live Phoenix book</button>
-          <button id="preset-deep" class="btn">Scenario: deep book (BTC)</button>
-          <button id="preset-thin" class="btn">Scenario: thin book (SOL)</button>
+
+        <div class="masthead__status">
+          <span id="mode-dot" class="pulse">LIVE MARKET DATA</span>
+          <span id="mode-label">Phoenix public REST API — no credentials</span>
         </div>
-        <div style="margin-top:10px;padding:10px;background:var(--surface-hover);border:1px solid var(--border);border-radius:6px">
-          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Load real Phoenix trader state (optional)</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <input id="authority-input" type="text" placeholder="Phoenix authority pubkey" style="flex:1;min-width:200px" />
-            <button id="load-trader-btn" class="btn">Load trader state</button>
+
+        <div class="row">
+          <label
+            class="row"
+            style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); gap: 6px"
+          >
+            <input id="refresh-toggle" type="checkbox" checked />
+            refresh every 10s
+          </label>
+          <button id="load-book-btn" class="btn btn--primary">Load live book</button>
+          <button id="reset-btn" class="btn">Reset</button>
+        </div>
+      </header>
+
+      <main>
+        <!-- ==============================================================
+             THE INSTRUMENT — the focal point of the product.
+             Everything the trader needs to answer "can I actually get out?"
+             lives in this one picture.
+             ============================================================== -->
+        <section class="instrument">
+          <div class="instrument__head">
+            <h1 class="instrument__question">
+              A stop that triggers is not a stop that <em>fills</em>.
+            </h1>
+            <div class="instrument__meta" id="instrument-meta">
+              <div>waiting for a live order book</div>
+            </div>
           </div>
-          <p class="tiny muted" style="margin-top:6px">
-            Public, credential-free endpoint — reads real positions, stop-loss triggers, collateral and margin.
-            No wallet connection required. Fills the form from the trader's first position with an active stop.
-          </p>
-        </div>
-        <p class="tiny muted" style="margin-top:8px">
-          Presets only fill these fields. Every number below is computed from the live book that Phoenix returns at that moment.
-        </p>
-      </div>
-    </section>
 
-    <section>
-      <h2 class="section-title"><span class="icon">2️⃣</span>Live Phoenix order book</h2>
-      <div class="card">
-        <div id="book-meta"></div>
-        <div class="book-cols" id="book-table"></div>
-      </div>
-    </section>
+          <div class="instrument__canvas">
+            <canvas
+              id="depth-canvas"
+              role="img"
+              aria-label="Exit depth profile: the price obtained at each quantity of your position that can be sold, with the stop trigger and slippage limit marked."
+            ></canvas>
+          </div>
 
-    <section>
-      <h2 class="section-title"><span class="icon">3️⃣</span>Exitability verdict</h2>
-      <div class="card" id="verdict-box"></div>
-      <div id="coverage-trend"></div>
-    </section>
+          <div class="verdict" id="verdict-box"></div>
+        </section>
 
-    <section>
-      <h2 class="section-title"><span class="icon">4️⃣</span>Corrective reduce-only proposal</h2>
-      <div class="card" id="proposal-box"></div>
-    </section>
-  </main>
+        <!-- ==============================================================
+             CONTROLS
+             ============================================================== -->
+        <section class="band">
+          <div class="band__head">
+            <h2 class="band__title">Your position and your stop</h2>
+            <p class="band__note">
+              Phoenix turns a stop-loss into a market order with a slippage cap. The trigger price is
+              not a guaranteed execution price. Enter your position and SLEW walks the real book to
+              find what can actually close.
+            </p>
+          </div>
 
-  <div class="hint">
-    SLEW — Phoenix stop-loss exitability guard. Solana / Phoenix Trade hackathon entry.
-    Market + order-book data: <span class="mono">https://perp-api.phoenix.trade/v1/view/</span> (public, credential-free).
-    Order signing requires a Phoenix trader session + Rise SDK; until then SLEW shows a <strong>proposal</strong>, never a signed fill.
-  </div>
+          <div class="controls">
+            <div class="field-grid">
+              <div class="field">
+                <label for="symbol">Market</label>
+                <select id="symbol"></select>
+              </div>
+              <div class="field">
+                <label for="side">Position side</label>
+                <select id="side">
+                  <option value="long">Long</option>
+                  <option value="short">Short</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="size">Position size (contracts)</label>
+                <input id="size" type="number" step="any" min="0" />
+              </div>
+              <div class="field">
+                <label for="entryPrice">Entry price (USDC)</label>
+                <input id="entryPrice" type="number" step="any" min="0" />
+              </div>
+              <div class="field">
+                <label for="triggerPrice">Stop trigger price (USDC)</label>
+                <input id="triggerPrice" type="number" step="any" min="0" />
+              </div>
+              <div class="field">
+                <label for="slippageCap">Stop slippage cap (%)</label>
+                <input id="slippageCap" type="number" step="any" min="0.1" value="10" />
+              </div>
+              <div class="field">
+                <label for="collateral">Collateral posted (USDC)</label>
+                <input id="collateral" type="number" step="any" min="0" />
+              </div>
+              <div class="field">
+                <label for="venueLiq">Venue liquidation price (optional)</label>
+                <input
+                  id="venueLiq"
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="blank = SLEW estimate"
+                />
+              </div>
+            </div>
 
-  <script type="module" src="src/main.js"></script>
-</body>
+            <div>
+              <div class="row" style="margin-bottom: var(--s4)">
+                <button id="load-book-btn-2" class="btn btn--primary">Load live book</button>
+                <button id="preset-deep" class="btn">Scenario: deep book</button>
+                <button id="preset-thin" class="btn">Scenario: thin book</button>
+              </div>
+
+              <div
+                style="border: 1px solid var(--hairline); border-radius: var(--radius); padding: var(--s4)"
+              >
+                <label
+                  for="authority-input"
+                  style="display: block; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); margin-bottom: 6px"
+                >
+                  Read a real Phoenix trader account
+                </label>
+                <div class="row">
+                  <input
+                    id="authority-input"
+                    type="text"
+                    placeholder="Phoenix authority pubkey"
+                    style="flex: 1; min-width: 200px"
+                  />
+                  <button id="load-trader-btn" class="btn">Load trader state</button>
+                </div>
+                <p
+                  class="source-line"
+                  style="margin-top: 8px"
+                >
+                  Public, credential-free endpoint. Fills the form from the trader's first position
+                  that has an active stop.
+                </p>
+              </div>
+
+              <p class="source-line">
+                Presets only fill these fields. Every number in the instrument is computed from the
+                live book Phoenix returns at that moment.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             SYSTEMIC EVIDENCE
+             ============================================================== -->
+        <section class="band">
+          <div class="band__head">
+            <h2 class="band__title">Is this systemic, or did I pick a bad market?</h2>
+            <p class="band__note">
+              The same stop-exit simulation, run across every active Phoenix perp market that
+              publishes a live order book: a fixed-notional long, exited by a market sell allowed
+              to slip inside the band. Markets with no book are excluded from the denominator, never
+              counted as failures.
+            </p>
+          </div>
+
+          <div class="row" style="margin-bottom: var(--s4)">
+            <button id="run-audit-btn" class="btn btn--primary">Run live audit across all markets</button>
+            <span id="audit-status" style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted)"
+              >Loading the last recorded audit…</span
+            >
+          </div>
+
+          <div id="audit-box"></div>
+        </section>
+
+        <!-- ==============================================================
+             THE PROPOSAL
+             ============================================================== -->
+        <section class="band">
+          <div class="band__head">
+            <h2 class="band__title">Corrective reduce-only proposal</h2>
+            <p class="band__note">
+              If part of your position cannot exit, SLEW builds the reduce-only order that would
+              finish the job. It does not sign it and it does not send it.
+            </p>
+          </div>
+          <div id="proposal-box"></div>
+        </section>
+
+        <!-- ==============================================================
+             THE RAW BOOK — show your work
+             ============================================================== -->
+        <section class="band">
+          <div class="band__head">
+            <h2 class="band__title">The live book</h2>
+            <p class="band__note" id="book-meta"></p>
+          </div>
+          <div class="book-cols" id="book-table"></div>
+          <div id="coverage-trend"></div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
 </html>

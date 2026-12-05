@@ -27,6 +27,7 @@ import { PhoenixPublicClient } from './phoenix-client.js'
 import { analyseExitability } from './exitability.js'
 import { buildWaterfall, unprotectedRemainder } from './liquidity-waterfall.js'
 import { compareCoverage } from './stop-coverage-monitor.js'
+import { runExitabilityAudit } from './market-audit.js'
 
 // ---------------------------------------------------------------------------
 // State
@@ -80,6 +81,9 @@ const el = {
   proposalBox: document.getElementById('proposal-box'),
   coverageTrend: document.getElementById('coverage-trend'),
   refreshToggle: document.getElementById('refresh-toggle'),
+  auditBox: document.getElementById('audit-box'),
+  auditStatus: document.getElementById('audit-status'),
+  runAuditBtn: document.getElementById('run-audit-btn'),
   toast: document.getElementById('toast'),
 }
 
@@ -169,6 +173,153 @@ async function init() {
   }
   await applyPreset('deep', false)
   startAutoRefresh()
+  loadStoredAudit()
+}
+
+// ---------------------------------------------------------------------------
+// Market-wide exitability audit
+// ---------------------------------------------------------------------------
+
+/**
+ * The audit is the systemic evidence: one thin market is an anecdote, but
+ * "N of M measurable markets could not absorb a standard position inside a
+ * normal slippage band" is a finding.
+ *
+ * Two modes, both real:
+ *   - "Load the last recorded audit" reads the JSON artefact that
+ *     scripts/run-audit.mjs wrote. It is a past run, clearly labelled as
+ *     such, with the time it was taken.
+ *   - "Run live audit" re-runs it right now against the venue.
+ */
+async function loadStoredAudit() {
+  el.auditStatus.textContent = 'Loading the last recorded audit…'
+  try {
+    const res = await fetch('/demo/exitability-audit.json', { cache: 'no-store' })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const result = await res.json()
+    renderAudit(result, { live: false })
+  } catch (err) {
+    el.auditStatus.textContent = ''
+    el.auditBox.innerHTML =
+      '<div class="empty-state">No recorded audit yet. Press “Run live audit across all Phoenix markets”.</div>'
+  }
+}
+
+async function runAudit() {
+  el.runAuditBtn.disabled = true
+  el.auditStatus.textContent = 'Running against the live Phoenix API — this takes about a minute.'
+  el.auditBox.innerHTML = '<div class="empty-state">Fetching every active market and its live order book…</div>'
+  try {
+    const result = await runExitabilityAudit(client, {
+      notionalUsd: 50000,
+      slippageCap: 0.01,
+      concurrency: 3,
+    })
+    renderAudit(result, { live: true })
+    el.auditStatus.textContent = `Live run finished ${new Date().toLocaleTimeString('en-US')}.`
+    setToast(
+      `Audit complete: ${result.summary.pctWouldNotFullyFill}% of ${result.summary.marketsWithBook} markets would not fully fill`,
+      'warning'
+    )
+  } catch (err) {
+    el.auditStatus.textContent = ''
+    el.auditBox.innerHTML =
+      `<div class="banner danger">Audit failed: ${escapeHtml(err.message)}</div>`
+    setToast('Audit failed: ' + err.message, 'error')
+  } finally {
+    el.runAuditBtn.disabled = false
+  }
+}
+
+function renderAudit(result, { live }) {
+  const s = result.summary
+  const m = result.meta
+  const denom = s.marketsWithBook || 1
+
+  const headline = `
+    <div class="banner ${s.counts.partial + s.counts.none > 0 ? 'warning' : 'success'}">
+      <b>A $${m.notionalUsd.toLocaleString('en-US')} long exit, allowed to slip ${(m.slippageCap * 100).toFixed(1)}%,
+      could not fully fill in ${s.counts.partial + s.counts.none} of the ${s.marketsWithBook}
+      measurable Phoenix perp markets (${s.pctWouldNotFullyFill}%).</b>
+      ${s.counts.none > 0
+        ? `In ${s.counts.none} market${s.counts.none === 1 ? '' : 's'} it could not fill <b>any</b> of it.`
+        : ''}
+      Total notional left exposed across the audit: <b>$${s.totalUnfilledNotionalUsd.toLocaleString('en-US')}</b>.
+    </div>`
+
+  const metrics = `
+    <div class="audit-headline">
+      <div class="metric">
+        <div class="metric-label">Would fully fill</div>
+        <div class="metric-value safe">${s.counts.full} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Partial fill</div>
+        <div class="metric-value warning">${s.counts.partial} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">No fill at all</div>
+        <div class="metric-value danger">${s.counts.none} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Exposed notional</div>
+        <div class="metric-value danger">$${fmtCompact(s.totalUnfilledNotionalUsd)}</div>
+      </div>
+    </div>`
+
+  const rows = result.rows
+    .filter((r) => !r.error && r.markPrice > 0)
+    .sort((a, b) => a.fillRatio - b.fillRatio)
+    .slice(0, 12)
+    .map(
+      (r) => `
+      <tr data-symbol="${escapeHtml(r.symbol)}" data-verdict="${escapeHtml(r.verdict)}">
+        <td class="mono">${escapeHtml(r.symbol)}</td>
+        <td class="v-${escapeHtml(r.verdict)}">${escapeHtml(r.verdict)}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="fill-bar"><span style="width:${Math.max(0, Math.min(100, r.fillRatio * 100)).toFixed(1)}%"></span></div>
+            <span class="mono tiny">${(r.fillRatio * 100).toFixed(1)}%</span>
+          </div>
+        </td>
+        <td class="mono">$${Math.round(r.unfilledNotionalUsd).toLocaleString('en-US')}</td>
+        <td class="mono">$${Math.round(r.depthUsd1pct).toLocaleString('en-US')}</td>
+        <td class="mono tiny muted">${escapeHtml(String(r.slot ?? '—'))}</td>
+      </tr>`
+    )
+    .join('')
+
+  const noBook = result.rows
+    .filter((r) => r.error)
+    .map((r) => escapeHtml(r.symbol))
+    .join(', ')
+
+  el.auditBox.innerHTML = `
+    ${headline}
+    ${metrics}
+    <table class="audit-table">
+      <thead>
+        <tr>
+          <th>Market</th>
+          <th>Stop verdict</th>
+          <th>Fill at stop</th>
+          <th>Left exposed</th>
+          <th>Bid depth ≤1%</th>
+          <th>Slot</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p class="source-line" style="margin-top:12px">
+      ${live ? 'LIVE RUN' : 'RECORDED RUN'} · ${escapeHtml(m.venue)} · ${escapeHtml(m.sourceUrl)} ·
+      taken ${escapeHtml(m.finishedAt)} · ${s.marketsWithBook} of ${s.marketsAuditable} active perps had a
+      live order book${noBook ? ` · no book (excluded from the denominator): ${noBook}` : ''}
+    </p>
+    <p class="tiny muted" style="margin-top:6px">
+      A market with no order book is excluded, never counted as a failure. The denominator is only
+      ever markets we could actually measure. Reproduce with
+      <span class="mono">node scripts/run-audit.mjs</span>.
+    </p>`
 }
 
 function renderEmpty() {
@@ -787,5 +938,7 @@ for (const input of [el.size, el.entryPrice, el.triggerPrice, el.slippageCap, el
     if (state.book) runAnalysis()
   })
 }
+
+el.runAuditBtn.addEventListener('click', () => runAudit())
 
 init()

@@ -250,34 +250,72 @@ export class PhoenixLiveClient extends PhoenixClient {
  * transaction it did not actually sign.
  */
 export class PhoenixPublicClient extends PhoenixClient {
-  constructor({ baseURL = PHOENIX_PUBLIC_API, timeoutMs = 12000, retries = 2 } = {}) {
+  constructor({
+    baseURL = PHOENIX_PUBLIC_API,
+    timeoutMs = 12000,
+    retries = 4,
+    minIntervalMs = 120,
+  } = {}) {
     super()
     this.baseURL = baseURL
     this.venue = 'Phoenix Trade public REST API'
     this.requiresCredentials = false
     this.timeoutMs = timeoutMs
     this.retries = retries
+    this.minIntervalMs = minIntervalMs
+    // Every request goes through this gate so a burst of parallel work
+    // (for example the market-wide audit) cannot trip the venue's rate
+    // limiter and silently shrink the denominator.
+    this._gate = Promise.resolve()
+    this._lastRequestAt = 0
+  }
+
+  /** Serialise requests with a minimum gap between them. */
+  async _throttle() {
+    const wait = this._lastRequestAt + this.minIntervalMs - Date.now()
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+    this._lastRequestAt = Date.now()
   }
 
   /**
    * Fetch JSON with a hard timeout and bounded retries.
-   * A hung request must never wedge the UI — and a failed fetch must never
-   * be papered over with a fabricated book.
+   *
+   * The public Phoenix API rate-limits aggressively: a burst of parallel
+   * requests comes back as HTTP 429. A 429 is not an error to shrug off —
+   * it means we asked too fast, so the retry waits for the server's
+   * `Retry-After` (or an exponential backoff) instead of hammering it.
+   * A failed fetch is never papered over with a fabricated book.
    */
   async _fetchJson(url) {
     let lastError = null
     for (let attempt = 0; attempt <= this.retries; attempt++) {
+      await this._throttle()
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), this.timeoutMs)
       try {
-        const res = await fetch(url, { signal: controller.signal })
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: { accept: 'application/json' },
+        })
+        if (res.status === 429) {
+          const retryAfter = Number(res.headers.get('retry-after'))
+          const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+            ? retryAfter * 1000
+            : 1500 * Math.pow(2, attempt)
+          lastError = new Error(`rate limited (HTTP 429) — retrying in ${waitMs}ms`)
+          if (attempt < this.retries) {
+            await new Promise((r) => setTimeout(r, waitMs))
+            continue
+          }
+          throw lastError
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return await res.json()
       } catch (err) {
         lastError = err.name === 'AbortError'
           ? new Error(`request timed out after ${this.timeoutMs}ms`)
           : err
-        if (attempt < this.retries) {
+        if (attempt < this.retries && !/HTTP 429/.test(String(err.message))) {
           await new Promise((r) => setTimeout(r, 600 * (attempt + 1)))
         }
       } finally {

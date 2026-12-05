@@ -1,0 +1,98 @@
+{
+  "url": "http://127.0.0.1:5173/",
+  "viewport": { "width": 1600, "height": 900 },
+  "deviceScaleFactor": 1,
+  "scenes": [
+    {
+      "say": "Your stop-loss just triggered. It cost you nothing to find out how much of your position actually closed.",
+      "steps": [
+        { "action": "navigate", "url": "/", "waitUntil": "domcontentloaded" },
+        { "action": "wait", "ms": 3500 },
+        { "action": "click", "selector": "#preset-thin" },
+        { "action": "wait", "ms": 9000 },
+        { "action": "scroll", "selector": "#verdict-box" }
+      ],
+      "expect": {
+        "visible": ["#verdict-box[data-symbol=\"SKR\"] .metric-value.danger", "#verdict-box[data-symbol=\"SKR\"]"]
+      },
+      "holdMs": 6000
+    },
+    {
+      "say": "This is the real failure. Phoenix submitted the stop as a market order, but the order book could not absorb the whole size inside the slippage band.",
+      "steps": [
+        { "action": "scroll", "selector": "#verdict-box" },
+        { "action": "wait", "ms": 5000 }
+      ],
+      "expect": {
+        "visible": ["#verdict-box .banner.danger"]
+      },
+      "holdMs": 7000
+    },
+    {
+      "say": "The book is live. These are the actual bids on Phoenix right now, pulled from their public REST API, and the timestamp tells you how old this snapshot is.",
+      "steps": [
+        { "action": "scroll", "selector": "#book-meta" },
+        { "action": "wait", "ms": 6000 }
+      ],
+      "expect": {
+        "visible": ["#book-meta .banner.info", "#book-table table"]
+      },
+      "holdMs": 8000
+    },
+    {
+      "say": "Notice how little size actually sits on the bids, and notice the gap between the price levels. That is your exit liquidity.",
+      "steps": [
+        { "action": "scroll", "selector": "#book-table" },
+        { "action": "wait", "ms": 7000 }
+      ],
+      "expect": {
+        "visible": ["#book-table .depth-bar"]
+      },
+      "holdMs": 8000
+    },
+    {
+      "say": "SLEW walks that book level by level. Green is what your stop can actually fill. Red is the part of your position that stays exposed.",
+      "steps": [
+        { "action": "scroll", "selector": "#verdict-box" },
+        { "action": "wait", "ms": 7000 }
+      ],
+      "expect": {
+        "visible": ["#verdict-box .waterfall[data-residual=\"true\"]", "#verdict-box .waterfall .wf-residual"]
+      },
+      "holdMs": 9000
+    },
+    {
+      "say": "So here is the corrective action, and it is only a proposal. SLEW has no trader session, so it never shows a signature it did not create.",
+      "steps": [
+        { "action": "scroll", "selector": "#proposal-box" },
+        { "action": "wait", "ms": 7000 }
+      ],
+      "expect": {
+        "visible": ["#proposal-box .banner.warning", "#proposal-box pre"]
+      },
+      "holdMs": 8000
+    },
+    {
+      "say": "And SLEW is not crying wolf. Run the exact same analysis on Bitcoin, where the book is deep, and the stop closes the whole position out.",
+      "steps": [
+        { "action": "click", "selector": "#preset-deep" },
+        { "action": "wait", "ms": 9000 },
+        { "action": "scroll", "selector": "#verdict-box" }
+      ],
+      "expect": {
+        "visible": ["#verdict-box[data-symbol=\"BTC\"] .banner.success", "#verdict-box[data-symbol=\"BTC\"] .metric-value.safe"]
+      },
+      "holdMs": 8000
+    },
+    {
+      "say": "SLEW does not tell you where your stop is. It tells you whether the market can actually fill it.",
+      "steps": [
+        { "action": "wait", "ms": 6000 }
+      ],
+      "expect": {
+        "visible": ["#verdict-box"]
+      },
+      "holdMs": 7000
+    }
+  ]
+}
