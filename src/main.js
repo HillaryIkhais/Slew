@@ -1,622 +1,143 @@
 /**
- * main.js — SLEW exitability guard application orchestration.
+ * main.js — SLEW live exitability workbench.
  *
- * Core question: "If my stop-loss triggers right now, will I actually get
- * out before liquidation?"
+ * Core question: "Your stop-loss triggered. How much of your position
+ * actually closed — and is that coverage deteriorating while you watch?"
  *
- * Wires together:
- *   - Phoenix client (mock by default, live when credentials exist)
- *   - Margin / exitability / orderbook / order / reconcile modules
- *   - UI rendering
+ * SLEW walks the real Phoenix L2 order book and computes what a stop-loss
+ * would actually fill inside its slippage band, and how much exposure is
+ * left over. It also monitors coverage over time and flags when a stop that
+ * was safe when configured can no longer close the position.
  *
- * No mainnet transaction is ever signed unless the user explicitly switches
- * to live mode AND provides Phoenix API credentials.
+ * Data sources, all live and public (no credentials required):
+ *   GET https://perp-api.phoenix.trade/v1/view/markets
+ *   GET https://perp-api.phoenix.trade/v1/view/exchange/market/{symbol}
+ *   GET https://perp-api.phoenix.trade/v1/market/{symbol}/mark-price
+ *   GET https://perp-api.phoenix.trade/v1/view/orderbook/{symbol}
+ *   GET https://perp-api.phoenix.trade/v1/trader/state/{authority_pubkey}
+ *
+ * What is NOT faked:
+ *   - No order book is ever generated. If Phoenix is unreachable, SLEW says so.
+ *   - No order is ever signed. A corrective order is shown as a proposal.
+ *   - Every snapshot carries its Solana slot and source URL. Slot is the
+ *     authoritative freshness reference; local time is only a UI convenience.
  */
 
-import { createPhoenixClient, PhoenixLiveClient } from './phoenix-client.js'
-import { analyseAccountExitability } from './exitability.js'
-import { generateExitabilityReport, coverageClass, coverageLabel } from './exitability-report.js'
-import { buildWaterfall, unprotectedRemainder, formatWaterfallLevel } from './liquidity-waterfall.js'
+import { PhoenixPublicClient } from './phoenix-client.js'
+import { analyseExitability } from './exitability.js'
+import { buildWaterfall, unprotectedRemainder } from './liquidity-waterfall.js'
 import { compareCoverage } from './stop-coverage-monitor.js'
-import { recordPriceTransition, reconcileFill, exposureDifference, buildProofRecord } from './reconcile.js'
-import { liquidationPrice, distanceToLiquidationPct } from './margin.js'
-import { validateReduceOnly as validateOrder } from './order.js'
 
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
 
-let client = null
-let accountState = null
-let orderBook = null
-let stopOrders = null
-let liquidationEvents = null
-let exitabilityResult = null
-let proofRecord = null
-let coverageSnapshots = [] // { timestamp, coverage, symbol } for stop coverage monitoring
-let mode = 'mock' // 'mock' | 'live'
+const client = new PhoenixPublicClient()
 
-// ---------------------------------------------------------------------------
-// DOM elements
-// ---------------------------------------------------------------------------
+// Auto-refresh interval (ms). 0 = manual refresh only.
+const AUTO_REFRESH_MS = 10000
+// Maximum slot-age before coverage classifications are treated as stale.
+// Phoenix blocks are ~400ms; 150 slots ≈ 1 minute.
+const STALE_SLOT_GAP = 150
+
+const state = {
+  markets: [],
+  book: null,
+  market: null,
+  snapshotAt: null,
+  snapshotSlot: null,
+  analysis: null,
+  coverageHistory: [], // { slot, coverage, executableSize, residualSize, timestamp }
+  loading: false,
+  autoPrice: false,
+  autoRefresh: true,
+  refreshTimer: null,
+  traderState: null,
+  authorityPubkey: '',
+}
 
 const el = {
   modeDot: document.getElementById('mode-dot'),
   modeLabel: document.getElementById('mode-label'),
-  connectBtn: document.getElementById('connect-btn'),
-  analyzeBtn: document.getElementById('analyze-btn'),
-  refreshBtn: document.getElementById('refresh-btn'),
-  accountSummary: document.getElementById('account-summary'),
-  positionsTable: document.getElementById('positions-table'),
-  exitabilityTable: document.getElementById('exitability-table'),
-  recommendations: document.getElementById('recommendations'),
-  proofBox: document.getElementById('proof-box'),
-  historyBox: document.getElementById('history-box'),
+  loadBookBtn: document.getElementById('load-book-btn'),
+  loadBookBtn2: document.getElementById('load-book-btn-2'),
+  resetBtn: document.getElementById('reset-btn'),
+  presetDeep: document.getElementById('preset-deep'),
+  presetThin: document.getElementById('preset-thin'),
+  symbol: document.getElementById('symbol'),
+  side: document.getElementById('side'),
+  size: document.getElementById('size'),
+  entryPrice: document.getElementById('entryPrice'),
+  triggerPrice: document.getElementById('triggerPrice'),
+  slippageCap: document.getElementById('slippageCap'),
+  collateral: document.getElementById('collateral'),
+  venueLiq: document.getElementById('venueLiq'),
+  authorityInput: document.getElementById('authority-input'),
+  loadTraderBtn: document.getElementById('load-trader-btn'),
+  bookMeta: document.getElementById('book-meta'),
+  bookTable: document.getElementById('book-table'),
+  verdictBox: document.getElementById('verdict-box'),
+  proposalBox: document.getElementById('proposal-box'),
+  coverageTrend: document.getElementById('coverage-trend'),
+  refreshToggle: document.getElementById('refresh-toggle'),
   toast: document.getElementById('toast'),
 }
 
 // ---------------------------------------------------------------------------
-// Init
+// Formatting helpers
 // ---------------------------------------------------------------------------
 
-function init() {
-  el.modeDot.textContent = mode === 'live' ? '● LIVE' : '● MOCK'
-  el.modeDot.className = mode === 'live' ? 'dot live' : 'dot mock'
-  el.modeLabel.textContent =
-    mode === 'live' ? 'Live Phoenix (credentials required)' : 'Mock (fixtures)'
-
-  client = createPhoenixClient({ live: mode === 'live' })
-  renderEmpty()
-}
-
-// ---------------------------------------------------------------------------
-// Rendering
-// ---------------------------------------------------------------------------
-
-function renderEmpty() {
-  el.accountSummary.innerHTML = emptyCard('No account data')
-  el.positionsTable.innerHTML = ''
-  el.exitabilityTable.innerHTML = ''
-  el.recommendations.innerHTML = emptyState('Connect to Phoenix and run exitability analysis')
-  el.proofBox.innerHTML = emptyState('No proof record yet — run an exitability analysis')
-  el.historyBox.innerHTML = emptyState('No liquidation history loaded')
-}
-
-function emptyCard(title) {
-  return `<div class="empty-state">${escapeHtml(title)}</div>`
-}
-
-function emptyState(msg) {
-  return `<div class="empty-state">${escapeHtml(msg)}</div>`
+// HTML-escape dynamic values before injecting them into innerHTML.
+// Entity strings are assembled at runtime so they can never be mangled by
+// an editor/transport that decodes HTML entities in source files.
+const HTML_ENTITIES = {
+  '&': '&' + 'amp;',
+  '<': '&' + 'lt;',
+  '>': '&' + 'gt;',
+  '"': '&' + 'quot;',
+  "'": '&' + '#39;',
 }
 
 function escapeHtml(s) {
   if (s == null) return ''
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;')
+  return String(s).replace(/[&<>"']/g, (c) => HTML_ENTITIES[c])
 }
 
-function fmtUSDC(n) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(n)
-}
-
-function fmtPct(n, decimals = 1) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'percent',
+function fmtNum(n, decimals = 2) {
+  if (n == null || !Number.isFinite(Number(n))) return '—'
+  return Number(n).toLocaleString('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
-  }).format(n)
+  })
+}
+
+function fmtCompact(n) {
+  if (n == null || !Number.isFinite(Number(n))) return '—'
+  const v = Number(n)
+  if (Math.abs(v) >= 1e9) return (v / 1e9).toFixed(2) + 'B'
+  if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + 'M'
+  if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(2) + 'K'
+  return v.toFixed(2)
 }
 
 function fmtPrice(n) {
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 4,
-  }).format(n)
+  if (n == null || !Number.isFinite(Number(n))) return '—'
+  const v = Number(n)
+  const decimals = v >= 1000 ? 2 : v >= 1 ? 3 : 6
+  return v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
 }
 
-function renderAccount(account) {
-  const liqPcts = account.positions.map((p) => {
-    const d = distanceToLiquidationPct(p)
-    return d == null ? null : d
-  })
-  const minLiq = liqPcts.filter((x) => x != null).sort((a, b) => a - b)[0]
-
-  el.accountSummary.innerHTML = `
-    <div class="grid">
-      <div class="card">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Total collateral</div>
-        <div style="font-size:20px;font-weight:700">${fmtUSDC(account.totalCollateral)}</div>
-      </div>
-      <div class="card">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Available margin</div>
-        <div style="font-size:20px;font-weight:700">${fmtUSDC(account.availableMargin)}</div>
-      </div>
-      <div class="card">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Margin used</div>
-        <div style="font-size:20px;font-weight:700">${fmtUSDC(account.marginUsed)}</div>
-      </div>
-      <div class="card">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Closest to liquidation</div>
-        <div style="font-size:20px;font-weight:700">${minLiq != null ? fmtPct(minLiq) : '—'}</div>
-      </div>
-    </div>
-  `
-
-  const rows = account.positions
-    .map((p) => {
-      const liq = liquidationPrice(p)
-      const dist = distanceToLiquidationPct(p)
-      const notional = p.size * (p.markPrice || p.entryPrice)
-      const stop = stopOrders && stopOrders.find((s) => s.symbol === p.symbol)
-      return `
-        <tr>
-          <td><span class="pill ${p.side}">${p.side}</span> ${escapeHtml(p.symbol)}</td>
-          <td class="monospace">${fmtPrice(p.size)}</td>
-          <td class="monospace">${fmtPrice(p.entryPrice)}</td>
-          <td class="monospace">${fmtPrice(p.markPrice || p.entryPrice)}</td>
-          <td class="monospace">${fmtUSDC(notional)}</td>
-          <td class="monospace">${liq != null ? fmtPrice(liq) : '—'}</td>
-          <td class="${dist != null && dist < 0.15 ? 'negative would-liquidate' : 'neutral'}">
-            ${dist != null ? fmtPct(dist) : '—'}
-          </td>
-          <td class="monospace">
-            ${stop ? fmtPrice(stop.triggerPrice) : '—'}
-          </td>
-          <td class="monospace">${stop ? fmtPct(stop.slippageCap || 0.10) : '—'}</td>
-        </tr>
-      `
-    })
-    .join('')
-
-  el.positionsTable.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Position</th><th>Size</th><th>Entry</th><th>Mark</th><th>Notional</th><th>Liq Price</th><th>Distance to Liq</th><th>Stop Trigger</th><th>Slippage Cap</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `
+function fmtPct(n, decimals = 1) {
+  if (n == null || !Number.isFinite(Number(n))) return '—'
+  return (Number(n) * 100).toFixed(decimals) + '%'
 }
 
-function renderExitability(result) {
-  const { results, summary } = result
-
-  // Track coverage snapshots for stop coverage monitoring
-  const now = Date.now()
-  for (const r of results) {
-    coverageSnapshots.push({
-      timestamp: now,
-      symbol: r.symbol,
-      coverage: r.riskLevel,
-      executableSize: r.executableSize,
-      residualSize: r.remainingSize,
-      averageFillPrice: r.averageFillPrice,
-      distanceToLiqPct: r.distanceToLiqPct,
-    })
-  }
-
-  // Summary chips
-  el.exitabilityTable.innerHTML = `
-    <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
-      <div class="card" style="padding:12px 16px;min-width:110px">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase">Total positions</div>
-        <div style="font-size:20px;font-weight:700">${summary.totalPositions}</div>
-      </div>
-      <div class="card" style="padding:12px 16px;min-width:110px;border-color:rgba(74,222,128,0.3)">
-        <div style="font-size:11px;color:var(--success);text-transform:uppercase">Safe</div>
-        <div style="font-size:20px;font-weight:700;color:var(--success)">${summary.safe}</div>
-      </div>
-      <div class="card" style="padding:12px 16px;min-width:110px;border-color:rgba(251,191,36,0.3)">
-        <div style="font-size:11px;color:var(--warning);text-transform:uppercase">Partial</div>
-        <div style="font-size:20px;font-weight:700;color:var(--warning)">${summary.partial}</div>
-      </div>
-      <div class="card" style="padding:12px 16px;min-width:110px;border-color:rgba(248,113,113,0.3)">
-        <div style="font-size:11px;color:var(--danger);text-transform:uppercase">Critical</div>
-        <div style="font-size:20px;font-weight:700;color:var(--danger)">${summary.critical}</div>
-      </div>
-    </div>
-
-    <!-- Exitability Reports -->
-    ${results.map((r) => {
-      const report = generateExitabilityReport(r, {
-        symbol: r.symbol,
-        side: r.side,
-      }, { collateral: 10000, availableMargin: 6000, marginUsed: 4000 })
-      const waterfall = buildWaterfall(
-        r.filledLevels || [],
-        r.positionSize,
-        r.slippageFloorOrCeil || 0,
-        r.side
-      )
-      const remainder = unprotectedRemainder(r.positionSize, r.executableSize)
-      const cls = coverageClass(r.riskLevel)
-      return `
-        <div class="card exitability-report" style="margin-bottom:16px">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-            <div>
-              <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px">${escapeHtml(r.symbol)} — ${r.side}</div>
-              <div style="font-size:18px;font-weight:700">${coverageLabel(r.riskLevel)}</div>
-            </div>
-            <span class="pill ${cls}">${r.riskLevel}</span>
-          </div>
-          <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-bottom:10px">
-            <div style="background:var(--surface-hover);padding:8px;border-radius:6px">
-              <div style="font-size:11px;color:var(--text-muted)">Position size</div>
-              <div style="font-size:14px;font-weight:700;font-family:ui-monospace">${fmtPrice(r.positionSize)}</div>
-            </div>
-            <div style="background:var(--surface-hover);padding:8px;border-radius:6px">
-              <div style="font-size:11px;color:var(--text-muted)">Executable within slippage</div>
-              <div style="font-size:14px;font-weight:700;font-family:ui-monospace">${fmtPrice(r.executableSize)}</div>
-            </div>
-            <div style="background:var(--surface-hover);padding:8px;border-radius:6px">
-              <div style="font-size:11px;color:var(--text-muted)">Residual exposure</div>
-              <div style="font-size:14px;font-weight:700;font-family:ui-monospace">${fmtPrice(r.remainingSize)}</div>
-            </div>
-            <div style="background:var(--surface-hover);padding:8px;border-radius:6px">
-              <div style="font-size:11px;color:var(--text-muted)">Coverage</div>
-              <div style="font-size:14px;font-weight:700;font-family:ui-monospace">${(((r.positionSize - r.remainingSize) / r.positionSize) * 100).toFixed(0)}%</div>
-            </div>
-          </div>
-          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Order-book waterfall</div>
-          <div style="background:var(--surface-hover);border-radius:6px;padding:10px;margin-bottom:10px">
-            <div style="display:flex;gap:2px;height:20px;margin-bottom:6px">
-              ${waterfall.map((w, i) => `
-                <div style="flex:${w.cumulativePct};background:rgba(34,211,238,0.3);border:1px solid rgba(34,211,238,0.5);font-size:10px;color:var(--text-muted);display:flex;align-items:center;justify-content:center;overflow:hidden">
-                  ${w.size.toFixed(0)}
-                </div>
-              `).join('')}
-              ${remainder > 0 ? `
-                <div style="flex:${(remainder / r.positionSize)};background:rgba(248,113,113,0.3);border:1px solid rgba(248,113,113,0.5);font-size:10px;color:var(--text-muted);display:flex;align-items:center;justify-content:center;overflow:hidden">
-                  RESIDUAL ${remainder.toFixed(0)}
-                </div>
-              ` : ''}
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted)">
-              ${waterfall.map((w, i) => `
-                <span>${w.price.toFixed(2)}</span>
-              `).join('')}
-              ${remainder > 0 ? `<span>unfilled</span>` : ''}
-            </div>
-          </div>
-          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Liquidation distance</div>
-          <div style="font-size:13px">${r.liquidationPrice != null ? fmtPrice(r.liquidationPrice) : '—'}</div>
-          <div style="font-size:12px;color:var(--text-muted)">${r.reason}</div>
-          ${r.correctiveOrder ? `
-            <div style="margin-top:8px">
-              <button class="btn primary reduce-order" data-symbol="${escapeHtml(r.symbol)}" data-side="${r.correctiveOrder.side}" data-size="${r.correctiveOrder.size}">
-                Sign corrective reduce-only (${fmtPrice(r.correctiveOrder.size)})
-              </button>
-            </div>
-          ` : ''}
-        </div>
-      `
-    }).join('')}
-  `
-
-  // Wire up sign buttons
-  document.querySelectorAll('.reduce-order').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      await signReduceOnly({
-        symbol: btn.dataset.symbol,
-        side: btn.dataset.side,
-        size: Number(btn.dataset.size),
-      })
-    })
-  })
+function fmtAge(ms) {
+  if (ms == null) return '—'
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 60) return s + 's ago'
+  return Math.floor(s / 60) + 'm ' + (s % 60) + 's ago'
 }
-
-function renderRecommendations(exitability) {
-  const { results, summary } = exitability
-
-  const orders = []
-  for (const r of results) {
-    if (r.correctiveOrder) {
-      orders.push(r.correctiveOrder)
-    }
-  }
-
-  if (orders.length === 0) {
-    el.recommendations.innerHTML = `
-      <div class="card">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-          <span class="pill hold">NO ACTION</span>
-          <strong style="color:var(--text)">All stops appear executable</strong>
-        </div>
-        <div style="color:var(--text-muted);font-size:13px">No corrective reduce-only orders needed at current book depth.</div>
-      </div>
-    `
-    return
-  }
-
-  const cards = orders.map((o) => {
-    const result = results.find((r) => r.symbol === o.symbol)
-    return `
-      <div class="order-card">
-        <div class="order-info">
-          <div>
-            <span class="order-symbol">${escapeHtml(o.symbol)}</span>
-            <span class="order-side">${o.side}</span>
-          </div>
-          <div class="order-size">${fmtPrice(o.size)} contracts (unsafe remainder)</div>
-          <div class="order-reason">${result ? escapeHtml(result.reason) : 'Corrective reduce-only order for exposed remainder'}</div>
-        </div>
-        <button class="btn primary reduce-order" data-symbol="${escapeHtml(o.symbol)}" data-side="${o.side}" data-size="${o.size}">
-          Sign corrective
-        </button>
-      </div>
-    `
-  }).join('')
-
-  el.recommendations.innerHTML = `
-    <div style="margin-bottom:12px">
-      <span class="pill reduce">CORRECTIVE ORDERS</span>
-      <strong style="margin-left:8px;color:var(--text)">${orders.length} position(s) need corrective reduce-only orders</strong>
-    </div>
-    <div style="color:var(--text-muted);font-size:13px;margin-bottom:12px">
-      The stop-loss would not fully execute within its slippage band. These orders close the unsafe remainder before liquidation.
-    </div>
-    ${cards}
-  `
-
-  document.querySelectorAll('.reduce-order').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      await signCorrectiveOrder({
-        symbol: btn.dataset.symbol,
-        side: btn.dataset.side,
-        size: Number(btn.dataset.size),
-      })
-    })
-  })
-}
-
-function renderProof(record) {
-  if (!record) {
-    el.proofBox.innerHTML = emptyState('No proof record yet — run an exitability analysis')
-    return
-  }
-
-  const checks = [
-    { label: 'Signed corrective transaction', ok: record.hasSignedTransaction },
-    { label: 'Exitability simulation recorded', ok: record.hasExitabilitySimulation },
-    { label: 'Fill reconciliation', ok: record.hasFillReconciliation },
-  ]
-
-  const demoBanner = record.isDemo
-    ? `<div style="background:rgba(251,191,36,0.2);border:1px solid rgba(251,191,36,0.4);border-radius:6px;padding:8px;margin-bottom:12px;font-size:12px;color:#fbbf24;font-weight:700">⚠️ DEMO RECORD — mock signature, not a real onchain transaction. Switch to live mode with Phoenix credentials to sign on mainnet.</div>`
-    : ''
-
-  el.proofBox.innerHTML = `
-    ${demoBanner}
-    <h2><span class="icon">📋</span>Proof record</h2>
-    <h2><span class="icon">📋</span>Proof record</h2>
-    <div class="grid" style="grid-template-columns: 1fr;">
-      <div class="card" style="margin-bottom:12px">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Exitability — ${escapeHtml(record.symbol)}</div>
-        <div style="font-size:13px;color:var(--text-muted)">Position: ${fmtPrice(record.positionSize)} contracts</div>
-        <div style="font-size:13px;color:var(--text-muted)">Stop trigger: ${fmtPrice(record.stopTrigger || 0)}</div>
-        <div style="font-size:13px;color:var(--text-muted)">Executable: ${fmtPrice(record.executableSize)} / Remaining: ${fmtPrice(record.remainingSize)}</div>
-        <div style="font-size:15px;font-weight:700;margin-top:4px">Risk: ${escapeHtml(record.riskLevel)}</div>
-      </div>
-      <div class="card" style="margin-bottom:12px">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Corrective fill reconciliation</div>
-        <div style="font-size:13px">Size: ${fmtPrice(record.fill.filledSize)} / ${fmtPrice(record.fill.requestedSize)}</div>
-        <div style="font-size:13px">Price: ${fmtPrice(record.fill.fillPrice)}</div>
-        <div style="font-size:13px;font-family:ui-monospace">${escapeHtml(record.fill.txSignature || '—')}</div>
-      </div>
-      <div class="card">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Exposure removed</div>
-        <div style="font-size:13px">Original notional: ${fmtUSDC(record.exposure.originalNotional)}</div>
-        <div style="font-size:13px">Reduced notional: ${fmtUSDC(record.exposure.reducedNotional)}</div>
-        <div style="font-size:15px;font-weight:700;margin-top:4px">Reduced by: ${fmtPct(record.exposure.notionalReductionPct, 2)}</div>
-      </div>
-    </div>
-    <div style="margin-top:12px">
-      <strong style="color:var(--text)">Verification checks</strong>
-      ${checks.map((c) => `
-        <div class="proof-item" style="margin-top:6px">
-          <span class="check ${c.ok ? '' : 'missing'}">${c.ok ? '✓' : '○'}</span>
-          <span>${escapeHtml(c.label)}</span>
-        </div>
-      `).join('')}
-    </div>
-  `
-}
-
-function renderHistory(events) {
-  if (!events || events.length === 0) {
-    el.historyBox.innerHTML = emptyState('No liquidation events available')
-    return
-  }
-
-  const rows = events.map((e) => `
-    <tr>
-      <td>${escapeHtml(e.symbol)}</td>
-      <td><span class="pill ${e.side}">${e.side}</span></td>
-      <td class="monospace">${fmtPrice(e.size)}</td>
-      <td class="monospace">${fmtPrice(e.price)}</td>
-      <td class="monospace">${fmtUSDC(e.notional)}</td>
-      <td class="monospace">${escapeHtml(e.transaction || '—')}</td>
-    </tr>
-  `).join('')
-
-  el.historyBox.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Symbol</th><th>Side</th><th>Size</th><th>Price</th><th>Notional</th><th>Transaction</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `
-}
-
-// ---------------------------------------------------------------------------
-// Actions
-// ---------------------------------------------------------------------------
-
-async function connect() {
-  try {
-    setToast('Connecting to Phoenix...', 'info')
-    accountState = await client.getAccountState()
-    orderBook = await client.getOrderBook(accountState.positions[0]?.symbol || 'ANT-PERP')
-    stopOrders = await client.getStopOrders()
-    liquidationEvents = await client.getLiquidationEvents()
-
-    mode = client instanceof PhoenixLiveClient ? 'live' : 'mock'
-    el.modeDot.textContent = mode === 'live' ? '● LIVE' : '● MOCK'
-    el.modeDot.className = mode === 'live' ? 'dot live' : 'dot mock'
-    el.modeLabel.textContent =
-      mode === 'live' ? 'Live Phoenix (credentials required)' : 'Mock (fixtures)'
-
-    setToast(`Connected — ${accountState.positions.length} position(s), ${stopOrders.length} stop(s)`, 'success')
-    renderAccount(accountState)
-    renderHistory(liquidationEvents)
-  } catch (err) {
-    setToast('Connection failed: ' + escapeHtml(err.message), 'error')
-  }
-}
-
-async function analyze() {
-  if (!accountState || !orderBook) {
-    setToast('Connect to Phoenix first', 'error')
-    return
-  }
-
-  setToast('Analyzing stop-loss exitability...', 'info')
-
-  exitabilityResult = analyseAccountExitability(
-    accountState.positions,
-    orderBook,
-    stopOrders || []
-  )
-
-  renderAccount(accountState)
-  renderExitability(exitabilityResult)
-  renderRecommendations(exitabilityResult)
-  setToast('Exitability analysis complete', 'success')
-}
-
-async function signCorrectiveOrder(orderSpec) {
-  if (!accountState) {
-    setToast('No account state', 'error')
-    return
-  }
-
-  if (mode !== 'live') {
-    setToast('Running in mock mode — no transaction signed. Switch to live mode with credentials to sign on mainnet.', 'warning')
-    buildDemoProof(orderSpec)
-    return
-  }
-
-  try {
-    setToast('Building corrective reduce-only order via Rise SDK...', 'info')
-    const order = {
-      symbol: orderSpec.symbol,
-      side: orderSpec.side,
-      size: orderSpec.size,
-      type: 'reduce_only',
-    }
-
-    const position = accountState.positions.find((p) => p.symbol === orderSpec.symbol)
-    const validation = validateOrder(order, position)
-    if (!validation.valid) {
-      setToast('Invalid corrective order: ' + validation.reason, 'error')
-      return
-    }
-
-    const tx = await client.submitReduceOnlyOrder(order)
-    setToast('Corrective reduce-only order signed and submitted', 'success')
-
-    const fill = reconcileFill(order, {
-      filledSize: order.size,
-      fillPrice: 0,
-      txSignature: tx.signature,
-    })
-
-    const originalPos = accountState.positions.find((p) => p.symbol === order.symbol)
-    const reducedSize = originalPos.size - order.size
-    const exposure = exposureDifference(originalPos, reducedSize, originalPos.markPrice || originalPos.entryPrice)
-
-    const result = exitabilityResult.results.find((r) => r.symbol === order.symbol)
-    const transition = recordPriceTransition(
-      order.symbol,
-      originalPos.markPrice || originalPos.entryPrice,
-      originalPos.markPrice || originalPos.entryPrice,
-      new Date().toISOString(),
-      new Date().toISOString()
-    )
-
-    const proofRecord = buildProofRecord(transition, fill, exposure, {
-      symbol: order.symbol,
-      positionSize: originalPos.size,
-      stopTrigger: result ? result.triggerPrice : null,
-      executableSize: result ? result.executableSize : 0,
-      remainingSize: result ? result.remainingSize : 0,
-      riskLevel: result ? result.riskLevel : 'unknown',
-      hasSignedTransaction: true,
-      hasExitabilitySimulation: true,
-      hasFillReconciliation: true,
-    })
-    renderProof(proofRecord)
-  } catch (err) {
-    setToast('Order failed: ' + escapeHtml(err.message), 'error')
-  }
-}
-
-function buildDemoProof(orderSpec) {
-  const position = accountState.positions.find((p) => p.symbol === orderSpec.symbol)
-  if (!position) return
-
-  const result = exitabilityResult.results.find((r) => r.symbol === orderSpec.symbol)
-
-  const transition = recordPriceTransition(
-    position.symbol,
-    position.markPrice || position.entryPrice,
-    position.markPrice || position.entryPrice,
-    new Date().toISOString(),
-    new Date().toISOString()
-  )
-
-  const fill = reconcileFill(
-    { symbol: orderSpec.symbol, side: orderSpec.side, size: orderSpec.size, clientOrderId: 'slew_demo' },
-    { filledSize: orderSpec.size, fillPrice: 90.50, txSignature: 'demo_tx_' + Math.random().toString(36).slice(2, 12) }
-  )
-
-  const reducedSize = position.size - orderSpec.size
-  const exposure = exposureDifference(position, reducedSize, position.markPrice || position.entryPrice)
-
-  const proofRecord = buildProofRecord(transition, fill, exposure, {
-    symbol: position.symbol,
-    positionSize: position.size,
-    stopTrigger: result ? result.triggerPrice : null,
-    executableSize: result ? result.executableSize : 0,
-    remainingSize: result ? result.remainingSize : 0,
-    riskLevel: result ? result.riskLevel : 'unknown',
-    hasSignedTransaction: false,
-    hasExitabilitySimulation: true,
-    hasFillReconciliation: true,
-    isDemo: true,
-  })
-  renderProof(proofRecord)
-  setToast('Demo proof record built (mock mode — not mainnet, not a real signature)', 'warning')
-}
-
-// ---------------------------------------------------------------------------
-// Toast
-// ---------------------------------------------------------------------------
 
 function setToast(msg, type = 'info') {
   const t = el.toast
@@ -624,20 +145,647 @@ function setToast(msg, type = 'info') {
   t.textContent = msg
   t.className = 'toast show ' + type
   clearTimeout(t._timer)
-  t._timer = setTimeout(() => {
-    t.className = 'toast'
-  }, 4000)
+  t._timer = setTimeout(() => { t.className = 'toast' }, 5000)
+}
+
+// ---------------------------------------------------------------------------
+// Bootstrap
+// ---------------------------------------------------------------------------
+
+async function init() {
+  renderEmpty()
+  el.symbol.innerHTML = '<option value="">Loading Phoenix markets…</option>'
+  try {
+    state.markets = await client.listMarkets()
+    const options = state.markets
+      .filter((m) => m.status === 'active')
+      .map((m) => `<option value="${escapeHtml(m.symbol)}">${escapeHtml(m.symbol)} — ${escapeHtml(m.name)}</option>`)
+      .join('')
+    el.symbol.innerHTML = options || '<option value="">No active markets</option>'
+    setToast(`Loaded ${state.markets.length} live Phoenix markets`, 'success')
+  } catch (err) {
+    el.symbol.innerHTML = '<option value="">Phoenix markets unavailable</option>'
+    setToast('Could not load Phoenix markets: ' + err.message, 'error')
+  }
+  await applyPreset('deep', false)
+  startAutoRefresh()
+}
+
+function renderEmpty() {
+  el.bookMeta.innerHTML = `<div class="empty-state">No live snapshot yet — press “Load live Phoenix book”.</div>`
+  el.bookTable.innerHTML = ''
+  el.verdictBox.removeAttribute('data-symbol')
+  el.verdictBox.removeAttribute('data-risk')
+  el.verdictBox.innerHTML = `<div class="empty-state">Load a live book and the exitability verdict appears here.</div>`
+  el.proposalBox.innerHTML = `<div class="empty-state">No proposal yet.</div>`
+  el.coverageTrend.innerHTML = ''
+}
+
+function startAutoRefresh() {
+  if (!state.autoRefresh) return
+  if (state.refreshTimer) clearInterval(state.refreshTimer)
+  state.refreshTimer = setInterval(async () => {
+    if (!state.loading && state.book) {
+      await loadLiveBook()
+    }
+  }, AUTO_REFRESH_MS)
+}
+
+function stopAutoRefresh() {
+  if (state.refreshTimer) {
+    clearInterval(state.refreshTimer)
+    state.refreshTimer = null
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Position inputs
+// ---------------------------------------------------------------------------
+
+function readPosition() {
+  const mark = state.market && state.market.markPrice
+    ? state.market.markPrice
+    : (state.book && state.book.mid)
+    ? state.book.mid
+    : 0
+  return {
+    symbol: el.symbol.value,
+    side: el.side.value,
+    size: Number(el.size.value) || 0,
+    entryPrice: Number(el.entryPrice.value) || 0,
+    markPrice: mark || Number(el.entryPrice.value) || 0,
+    collateral: Number(el.collateral.value) || 0,
+    maintenanceMarginRate: 0.05,
+    initialMarginRate: 0.10,
+    venueLiquidationPrice:
+      el.venueLiq.value !== '' && Number.isFinite(Number(el.venueLiq.value))
+        ? Number(el.venueLiq.value)
+        : null,
+  }
+}
+
+/**
+ * Make sure a market symbol is selectable, waiting for the live market list
+ * to arrive if it has not yet. If the symbol is missing from the list, it is
+ * added — the user may legitimately want a market the list has not rendered.
+ */
+async function ensureSymbol(symbol, timeoutMs = 12000) {
+  if (!symbol) return false
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const exists = [...el.symbol.options].some((o) => o.value === symbol)
+    if (exists) {
+      el.symbol.value = symbol
+      return true
+    }
+    if (state.markets.length > 0) {
+      // Market list has loaded and this symbol is not in it — add it.
+      const opt = document.createElement('option')
+      opt.value = symbol
+      opt.textContent = symbol
+      el.symbol.appendChild(opt)
+      el.symbol.value = symbol
+      return true
+    }
+    await new Promise((r) => setTimeout(r, 150))
+  }
+  return false
+}
+
+/**
+ * Presets only populate the input fields. The verdict that follows is
+ * computed from whatever live book Phoenix returns at that moment.
+ *
+ * Prices are anchored to the LIVE mark price once the market is fetched, so
+ * the scenario stays coherent even if the market has moved since authoring.
+ */
+async function applyPreset(kind, load = true) {
+  state.autoPrice = true
+  const symbol = kind === 'deep' ? 'BTC' : 'SOL'
+  await ensureSymbol(symbol)
+
+  if (kind === 'deep') {
+    // BTC has a deep book — a modest stop should fill completely (SAFE).
+    setField(el.side, 'long')
+    setField(el.size, '5')
+    setField(el.entryPrice, '')
+    setField(el.triggerPrice, '')
+    setField(el.slippageCap, '10')
+    setField(el.collateral, '10000')
+    setField(el.venueLiq, '')
+  } else {
+    // SOL's top-of-book is thin relative to a large position — a big stop
+    // can only partially fill inside the slippage band (PARTIAL / CRITICAL).
+    setField(el.side, 'long')
+    setField(el.size, '2000')
+    setField(el.entryPrice, '')
+    setField(el.triggerPrice, '')
+    setField(el.slippageCap, '10')
+    setField(el.collateral, '20000')
+    setField(el.venueLiq, '')
+  }
+  if (load) await loadLiveBook()
+}
+
+/**
+ * Anchor entry/trigger prices to the live mark price.
+ * Entry = mark. Stop trigger = 1% below mark (a realistic long stop).
+ * Falls back to the orderbook mid price when the mark-price endpoint
+ * has no value for this symbol.
+ */
+function anchorPricesToMark(markPrice) {
+  if (!state.autoPrice || !markPrice) return
+  const price = Number.isFinite(Number(markPrice)) && Number(markPrice) > 0
+    ? Number(markPrice)
+    : (state.book && state.book.mid)
+    ? state.book.mid
+    : null
+  if (!price) return
+  setField(el.entryPrice, String(price))
+  setField(el.triggerPrice, String(Number((price * 0.99).toFixed(8))))
+}
+
+function setField(node, value) {
+  if (!node) return
+  if (node.tagName === 'SELECT') {
+    if ([...node.options].some((o) => o.value === value)) node.value = value
+  } else {
+    node.value = value
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Live data
+// ---------------------------------------------------------------------------
+
+async function loadLiveBook() {
+  const symbol = el.symbol.value
+  if (!symbol) {
+    setToast('Pick a market first', 'error')
+    return
+  }
+  if (state.loading) return
+  state.loading = true
+  el.loadBookBtn.disabled = true
+  el.loadBookBtn2.disabled = true
+  setToast(`Fetching live Phoenix book for ${symbol}…`, 'info')
+  try {
+    const [book, market] = await Promise.all([
+      client.getOrderBook(symbol),
+      client.getMarketData(symbol).catch(() => null),
+    ])
+    state.book = book
+    state.market = market
+    state.snapshotAt = Date.now()
+    state.snapshotSlot = book.slot
+
+    // Anchor entry/trigger prices to the live mark price (or book mid).
+    if (market && market.markPrice) {
+      anchorPricesToMark(market.markPrice)
+    } else if (book.mid) {
+      anchorPricesToMark(book.mid)
+    }
+
+    renderBookMeta()
+    renderBook()
+    runAnalysis()
+
+    // Track coverage history for deterioration monitoring.
+    if (state.analysis && state.book) {
+      recordCoverageSnapshot(state.analysis)
+      renderCoverageTrend()
+    }
+
+    setToast(`Live ${symbol} book loaded — slot ${book.slot}, ${book.bids.length} bids / ${book.asks.length} asks`, 'success')
+  } catch (err) {
+    state.book = null
+    state.snapshotAt = null
+    state.snapshotSlot = null
+    renderEmpty()
+    setToast('Phoenix fetch failed: ' + err.message, 'error')
+  } finally {
+    state.loading = false
+    el.loadBookBtn.disabled = false
+    el.loadBookBtn2.disabled = false
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Real trader state (public, credential-free)
+// ---------------------------------------------------------------------------
+
+async function loadTraderState() {
+  const authority = el.authorityInput.value.trim()
+  if (!authority) {
+    setToast('Enter a Phoenix authority pubkey first', 'error')
+    return
+  }
+  if (state.loading) return
+  state.loading = true
+  el.loadTraderBtn.disabled = true
+  setToast(`Loading trader state for ${authority.slice(0, 8)}…`, 'info')
+  try {
+    const ts = await client.getTraderState(authority, 0)
+    state.traderState = ts
+    renderTraderState(ts)
+    setToast(`Trader state loaded — slot ${ts.slot}, ${ts.subaccounts.length} subaccount(s)`, 'success')
+  } catch (err) {
+    state.traderState = null
+    setToast('Trader state fetch failed: ' + err.message, 'error')
+  } finally {
+    state.loading = false
+    el.loadTraderBtn.disabled = false
+  }
+}
+
+function renderTraderState(ts) {
+  let html = `<div class="banner info" style="margin-bottom:12px">
+    <b>Real Phoenix trader state</b> — authority ${escapeHtml(ts.authority.slice(0, 12))}…
+    slot ${escapeHtml(ts.slot)}, fetched ${escapeHtml(fmtAge(Date.now() - state.snapshotAt))}
+  </div>`
+
+  for (const sa of ts.subaccounts) {
+    const margin = sa.margin
+    html += `<div style="margin-bottom:12px">
+      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Subaccount ${sa.subaccountIndex}</div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <div><span class="muted tiny">Collateral</span><div class="mono">${escapeHtml(sa.collateral)}</div></div>
+        <div><span class="muted tiny">Risk tier</span><div class="mono ${margin?.riskTier ? 'danger' : 'muted'}">${escapeHtml(margin?.riskTier ?? '—')}</div></div>
+        <div><span class="muted tiny">Liquidation price</span><div class="mono">${escapeHtml(margin && margin.liquidationPrice > 0 ? fmtPrice(margin.liquidationPrice) : '—')}</div></div>
+      </div>`
+
+    if (sa.positions && sa.positions.length > 0) {
+      html += `<table style="width:100%;font-size:12px;margin-top:6px">
+        <thead><tr><th style="text-align:left">Symbol</th><th style="text-align:left">Side</th><th style="text-align:right">Size</th><th style="text-align:right">Entry</th><th style="text-align:right">Stop triggers</th></tr></thead>
+        <tbody>`
+      for (const pos of sa.positions) {
+        const stops = (pos.stopLossTriggers || []).filter((t) => t.status === 'active')
+        html += `<tr>
+          <td class="monospace">${escapeHtml(pos.symbol)}</td>
+          <td class="monospace">${escapeHtml(pos.side)}</td>
+          <td class="monospace" style="text-align:right">${escapeHtml(fmtCompact(pos.size))}</td>
+          <td class="monospace" style="text-align:right">${escapeHtml(fmtPrice(pos.entryPrice))}</td>
+          <td class="monospace" style="text-align:right">${stops.length} active${stops.length > 0 ? ' · ' + stops.map((t) => fmtPrice(t.triggerPrice)).join(', ') : ''}</td>
+        </tr>`
+        // Auto-fill the form from the first position with an active stop
+        if (stops.length > 0 && !state.autoPrice) {
+          el.symbol.value = pos.symbol
+          el.side.value = pos.side
+          el.size.value = String(pos.size)
+          el.entryPrice.value = String(pos.entryPrice)
+          el.triggerPrice.value = String(stops[0].triggerPrice)
+        }
+      }
+      html += `</tbody></table>`
+    } else {
+      html += `<div class="tiny muted" style="margin-top:6px">No open positions on this trader.</div>`
+    }
+    html += `</div>`
+  }
+
+  el.bookMeta.innerHTML = html
+  // Load the book for the first position's symbol so analysis runs immediately
+  if (ts.subaccounts[0]?.positions?.[0]) {
+    const firstSym = ts.subaccounts[0].positions[0].symbol
+    if (el.symbol.value !== firstSym) {
+      el.symbol.value = firstSym
+      loadLiveBook()
+    }
+  }
+}
+
+/**
+ * Record a coverage snapshot for deterioration tracking.
+ * Keeps the last 20 snapshots; older ones are dropped.
+ */
+function recordCoverageSnapshot(result) {
+  const now = Date.now()
+  const snapshot = {
+    slot: state.snapshotSlot ?? 0,
+    timestamp: now,
+    coverage: result.riskLevel,
+    executableSize: result.executableSize,
+    residualSize: result.remainingSize,
+    averageFillPrice: result.averageFillPrice,
+  }
+  state.coverageHistory.push(snapshot)
+  if (state.coverageHistory.length > 20) {
+    state.coverageHistory = state.coverageHistory.slice(-20)
+  }
+}
+
+function renderBookMeta() {
+  const b = state.book
+  if (!b) return
+  const age = state.snapshotAt ? Date.now() - state.snapshotAt : null
+  const topBid = b.bids[0]?.price ?? null
+  const topAsk = b.asks[0]?.price ?? null
+  const spread = topBid && topAsk ? ((topAsk - topBid) / topBid) * 100 : null
+  const marketSlot = state.market && state.market.slot ? state.market.slot : null
+  const slotGap = marketSlot != null && b.slot != null ? marketSlot - b.slot : null
+  const stale = slotGap != null && slotGap > STALE_SLOT_GAP
+
+  el.bookMeta.innerHTML = `
+    <div class="banner ${stale ? 'warning' : 'info'}" style="margin-bottom:12px">
+      <b>LIVE SNAPSHOT</b> — Phoenix public L2 order book, Solana slot
+      <span class="mono">${escapeHtml(b.slot ?? '—')}</span>
+      ${stale ? `<span style="color:var(--danger)"> — slot is ${slotGap} behind market (data may be stale)</span>` : ''}
+      . Fetched ${escapeHtml(fmtAge(age))}.
+      Top of book: bid <span class="mono">${escapeHtml(fmtPrice(topBid))}</span> / ask
+      <span class="mono">${escapeHtml(fmtPrice(topAsk))}</span>${spread != null ? ` (spread <span class="mono">${spread.toFixed(4)}%</span>)` : ''}.
+      ${state.market ? `Mark <span class="mono">${escapeHtml(fmtPrice(state.market.markPrice))}</span> (slot ${escapeHtml(marketSlot ?? '—')}).` : ''}
+    </div>
+    <div class="source-line">source: ${escapeHtml(b.sourceUrl)}</div>
+  `
+}
+
+function renderBook() {
+  const b = state.book
+  if (!b) return
+  const rows = 14
+  const bids = b.bids.slice(0, rows)
+  const asks = b.asks.slice(0, rows)
+  const maxSize = Math.max(
+    ...bids.map((l) => l.size),
+    ...asks.map((l) => l.size),
+    1
+  )
+
+  const bidRows = bids.map((l, i) => `
+    <tr>
+      <td class="monospace">${escapeHtml(fmtPrice(l.price))}</td>
+      <td class="monospace">${escapeHtml(fmtCompact(l.size))}</td>
+      <td style="width:45%"><div class="depth-bar" style="width:${(l.size / maxSize) * 100}%"></div></td>
+    </tr>`).join('')
+
+  const askRows = asks.map((l) => `
+    <tr>
+      <td class="monospace">${escapeHtml(fmtPrice(l.price))}</td>
+      <td class="monospace">${escapeHtml(fmtCompact(l.size))}</td>
+      <td style="width:45%"><div class="depth-bar ask" style="width:${(l.size / maxSize) * 100}%"></div></td>
+    </tr>`).join('')
+
+  el.bookTable.innerHTML = `
+    <div>
+      <div class="tiny muted" style="text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">
+        Bids (a long stop-loss sells here)
+      </div>
+      <table>
+        <thead><tr><th>Price</th><th>Size</th><th></th></tr></thead>
+        <tbody>${bidRows || '<tr><td colspan="3" class="muted">no bids</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div>
+      <div class="tiny muted" style="text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">
+        Asks (a short stop-loss buys here)
+      </div>
+      <table>
+        <thead><tr><th>Price</th><th>Size</th><th></th></tr></thead>
+        <tbody>${askRows || '<tr><td colspan="3" class="muted">no asks</td></tr>'}</tbody>
+      </table>
+    </div>
+  `
+}
+
+// ---------------------------------------------------------------------------
+// Exitability analysis
+// ---------------------------------------------------------------------------
+
+function runAnalysis() {
+  const b = state.book
+  if (!b) return
+  const position = readPosition()
+  if (!position.size || !position.entryPrice) {
+    el.verdictBox.innerHTML = `<div class="banner warning">Enter a position size and entry price.</div>`
+    return
+  }
+
+  const stop = {
+    symbol: position.symbol,
+    side: position.side,
+    triggerPrice: Number(el.triggerPrice.value) || null,
+    slippageCap: (Number(el.slippageCap.value) || 10) / 100,
+    size: position.size,
+  }
+
+  const result = analyseExitability(position, b, stop)
+  state.analysis = result
+  renderVerdict(result, position)
+  renderProposal(result, position)
+
+  // Track coverage for deterioration monitoring.
+  recordCoverageSnapshot(result)
+  renderCoverageTrend()
+}
+
+/**
+ * Render the coverage trend line — shows how coverage has changed across
+ * snapshots. A move from SAFE → PARTIAL → CRITICAL is the core failure SLEW
+ * is designed to surface.
+ */
+function renderCoverageTrend() {
+  const h = state.coverageHistory
+  if (!h || h.length < 2) {
+    el.coverageTrend.innerHTML = ''
+    return
+  }
+  const latest = h[h.length - 1]
+  const first = h[0]
+  const order = { SAFE: 0, PARTIAL: 1, CRITICAL: 2 }
+  const deteriorated = order[latest.coverage] > order[first.coverage]
+
+  const items = h.map((s, i) => {
+    const cls = s.coverage === 'SAFE' ? 'safe' : s.coverage === 'PARTIAL' ? 'warning' : 'danger'
+    return `<span class="mono muted tiny" style="color:var(--${cls})">${escapeHtml(s.coverage)}</span>`
+  }).join(' → ')
+
+  const change = deteriorated
+    ? `<span class="mono" style="color:var(--danger)">DETERIORATING: ${first.coverage} → ${latest.coverage}</span>`
+    : `<span class="mono" style="color:var(--success)">stable: ${first.coverage} → ${latest.coverage}</span>`
+
+  el.coverageTrend.innerHTML = `
+    <div class="banner ${deteriorated ? 'danger' : 'info'}" style="margin-top:10px">
+      <b>Coverage trend</b> (${h.length} snapshots, latest at slot ${escapeHtml(latest.slot)}): ${items}
+      <div style="margin-top:6px">${change}</div>
+    </div>
+  `
+}
+
+/**
+ * Collapse a long list of filled levels into a readable set of segments.
+ * Levels are never dropped or rounded — the tail is aggregated into one
+ * segment that states how many levels it represents.
+ */
+function collapseWaterfall(levels, maxSegments = 10) {
+  if (!levels || levels.length <= maxSegments) {
+    return { segments: levels || [], collapsedCount: 0, collapsedSize: 0 }
+  }
+  const head = levels.slice(0, maxSegments - 1)
+  const tail = levels.slice(maxSegments - 1)
+  const collapsedSize = tail.reduce((sum, l) => sum + l.size, 0)
+  const lastPrice = tail[tail.length - 1].price
+  const firstTailPrice = tail[0].price
+  return {
+    segments: [...head, { price: firstTailPrice, lastPrice, size: collapsedSize, levels: tail.length }],
+    collapsedCount: tail.length,
+    collapsedSize,
+  }
+}
+
+function renderVerdict(r, position) {
+  const coverage = position.size > 0 ? (r.executableSize / position.size) * 100 : 0
+  const riskClass = r.riskLevel === 'SAFE' ? 'safe' : r.riskLevel === 'PARTIAL' ? 'warning' : 'danger'
+  const residualNotional = r.remainingSize * (r.averageFillPrice || position.entryPrice)
+  const filledNotional = r.executableSize * (r.averageFillPrice || position.entryPrice)
+  const collapsed = collapseWaterfall(r.filledLevels || [])
+  const waterfall = buildWaterfall(collapsed.segments, r.positionSize, r.slippageFloorOrCeil || 0, r.side)
+  const remainder = unprotectedRemainder(r.positionSize, r.executableSize)
+
+  const banner = r.riskLevel === 'SAFE'
+    ? `<div class="banner success"><b>FULL EXIT.</b> The live book can absorb this whole position inside the stop's ${escapeHtml(fmtPct(r.slippageCap))} slippage band. The stop is likely to close you out.</div>`
+    : r.riskLevel === 'PARTIAL'
+      ? `<div class="banner danger"><b>PARTIAL EXIT — ${escapeHtml(fmtCompact(r.remainingSize))} contracts stay exposed.</b> ${escapeHtml(r.reason)}</div>`
+      : `<div class="banner danger"><b>NO EXIT.</b> ${escapeHtml(r.reason)}</div>`
+
+  el.verdictBox.setAttribute('data-symbol', String(r.symbol || ''))
+  el.verdictBox.setAttribute('data-risk', String(r.riskLevel || ''))
+  el.verdictBox.innerHTML = `
+    ${banner}    <div class="verdict">
+      <div class="metric">
+        <div class="metric-label">Coverage</div>
+        <div class="metric-value ${riskClass}">${coverage.toFixed(1)}%</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Would fill</div>
+        <div class="metric-value">${escapeHtml(fmtCompact(r.executableSize))}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Still exposed</div>
+        <div class="metric-value ${r.remainingSize > 0 ? 'danger' : 'safe'}">${escapeHtml(fmtCompact(r.remainingSize))}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Residual notional</div>
+        <div class="metric-value ${r.remainingSize > 0 ? 'danger' : 'safe'}">$${escapeHtml(fmtCompact(residualNotional))}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Avg fill price</div>
+        <div class="metric-value">${escapeHtml(fmtPrice(r.averageFillPrice))}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Slippage floor</div>
+        <div class="metric-value">${escapeHtml(fmtPrice(r.slippageFloorOrCeil))}</div>
+      </div>
+    </div>
+
+    <div class="tiny muted" style="text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px">
+      Liquidity waterfall — what the book fills, and what it cannot
+    </div>
+    <div class="waterfall" data-filled-levels="${r.filledLevels.length}" data-residual="${remainder > 0}">
+      ${waterfall.map((w, i) => `
+        <div class="wf-fill" style="flex:${w.cumulativePct}" title="${escapeHtml(fmtCompact(w.size))} @ ${escapeHtml(fmtPrice(w.price))}${collapsed.collapsedCount && i === waterfall.length - 1 ? ` (${collapsed.collapsedCount} levels combined)` : ''}">
+          ${w.size > 0 ? escapeHtml(fmtCompact(w.size)) : ''}
+        </div>
+      `).join('')}
+      ${remainder > 0 ? `<div class="wf-residual" style="flex:${remainder / r.positionSize}">${escapeHtml(fmtCompact(remainder))} UNFILLED</div>` : ''}
+    </div>
+    <div class="tiny muted">
+      ${waterfall.map((w, i) => `<span style="margin-right:10px">${escapeHtml(fmtPrice(w.price))}${collapsed.collapsedCount && i === waterfall.length - 1 ? ' …' : ''}</span>`).join('')}
+      ${remainder > 0 ? '<span>← outside the slippage band</span>' : ''}
+    </div>
+
+    <div style="margin-top:14px;font-size:13px">
+      <div><span class="muted">Filled notional:</span> <span class="mono">$${escapeHtml(fmtCompact(filledNotional))}</span></div>
+      <div><span class="muted">Stop trigger:</span> <span class="mono">${escapeHtml(fmtPrice(r.triggerPrice))}</span> <span class="muted">· slippage cap</span> <span class="mono">${escapeHtml(fmtPct(r.slippageCap))}</span></div>
+      <div><span class="muted">Liquidation price:</span> <span class="mono">${escapeHtml(fmtPrice(r.liquidationPrice))}</span>
+        ${r.liquidationPriceSource === 'venue' ? '<span class="tiny muted">(from your venue)</span>' : '<span class="tiny muted">(SLEW estimate — not Phoenix\'s authoritative value)</span>'}</div>
+      <div class="muted" style="margin-top:6px">${escapeHtml(r.reason)}</div>
+    </div>
+  `
+}
+
+function renderProposal(r, position) {
+  if (!r.correctiveOrder) {
+    el.proposalBox.innerHTML = `
+      <div class="banner success"><b>No corrective order needed.</b> The live book can close this position inside the stop's slippage band.</div>
+    `
+    return
+  }
+
+  const o = r.correctiveOrder
+  const payload = JSON.stringify(
+    {
+      symbol: o.symbol,
+      side: o.side,
+      size: Number(o.size.toFixed ? o.size.toFixed(4) : o.size),
+      type: 'reduce_only',
+      reason: 'close exposure that the stop-loss cannot fill inside its slippage band',
+    },
+    null,
+    2
+  )
+
+  el.proposalBox.innerHTML = `
+    <div class="banner warning">
+      <b>PROPOSAL — NOT SIGNED, NOT SENT.</b> SLEW has no Phoenix trader session and never fabricates a signature.
+      Signing requires a trader session plus the Rise SDK. This is the exact order that would be submitted.
+    </div>
+    <div class="verdict">
+      <div class="metric">
+        <div class="metric-label">Symbol</div>
+        <div class="metric-value">${escapeHtml(o.symbol)}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Side</div>
+        <div class="metric-value ${o.side === 'sell' ? 'danger' : 'warning'}">${escapeHtml(o.side.toUpperCase())}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Size (contracts)</div>
+        <div class="metric-value">${escapeHtml(fmtCompact(o.size))}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Type</div>
+        <div class="metric-value">reduce_only</div>
+      </div>
+    </div>
+    <div class="tiny muted" style="margin-top:10px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Order payload</div>
+    <pre class="mono" style="background:#0b0c10;border:1px solid var(--border);border-radius:6px;padding:12px;font-size:12px;overflow-x:auto">${escapeHtml(payload)}</pre>
+  `
 }
 
 // ---------------------------------------------------------------------------
 // Event wiring
 // ---------------------------------------------------------------------------
 
-el.connectBtn.addEventListener('click', connect)
-el.analyzeBtn.addEventListener('click', analyze)
-el.refreshBtn.addEventListener('click', () => {
+el.loadBookBtn.addEventListener('click', () => loadLiveBook())
+el.loadBookBtn2.addEventListener('click', () => loadLiveBook())
+el.presetDeep.addEventListener('click', () => applyPreset('deep'))
+el.presetThin.addEventListener('click', () => applyPreset('thin'))
+el.resetBtn.addEventListener('click', () => {
+  state.book = null
+  state.snapshotAt = null
+  state.snapshotSlot = null
+  state.analysis = null
+  state.coverageHistory = []
   renderEmpty()
-  init()
+  setToast('Reset', 'info')
 })
+el.loadTraderBtn.addEventListener('click', () => loadTraderState())
+
+if (el.refreshToggle) {
+  el.refreshToggle.addEventListener('change', () => {
+    state.autoRefresh = el.refreshToggle.checked
+    if (state.autoRefresh) startAutoRefresh()
+    else stopAutoRefresh()
+  }
+  )
+}
+
+for (const input of [el.size, el.entryPrice, el.triggerPrice, el.slippageCap, el.collateral, el.venueLiq, el.side]) {
+  input.addEventListener('change', () => {
+    // Once the trader edits a price by hand, stop anchoring it to the mark.
+    if (input === el.entryPrice || input === el.triggerPrice) state.autoPrice = false
+    if (state.book) runAnalysis()
+  })
+}
 
 init()

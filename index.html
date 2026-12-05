@@ -3,79 +3,233 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SLEW — Phoenix stop-loss exitability guard</title>
+  <title>SLEW — a stop price is not a fill</title>
   <link rel="stylesheet" href="src/style.css" />
+  <style>
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      background: var(--surface-hover);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .verdict {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .metric {
+      background: var(--surface-hover);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .metric-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .metric-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .metric-value.safe { color: var(--success); }
+    .metric-value.warning { color: var(--warning); }
+    .metric-value.danger { color: var(--danger); }
+    .banner {
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+    .banner.danger { background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.35); color: #fecaca; }
+    .banner.success { background: rgba(74,222,128,0.12); border: 1px solid rgba(74,222,128,0.35); color: #bbf7d0; }
+    .banner.info { background: rgba(34,211,238,0.10); border: 1px solid rgba(34,211,238,0.30); color: #a5f3fc; }
+    .banner.warning { background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.35); color: #fde68a; }
+    .banner b { color: #fff; }
+    .source-line {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+    .depth-bar {
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(34,211,238,0.35);
+      margin-top: 3px;
+    }
+    .depth-bar.ask { background: rgba(248,113,113,0.4); }
+    .book-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 800px) { .book-cols { grid-template-columns: 1fr; } }
+    .waterfall {
+      display: flex;
+      gap: 2px;
+      height: 26px;
+      margin: 8px 0 6px;
+    }
+    .waterfall div {
+      border-radius: 3px;
+      font-size: 10px;
+      color: #062a33;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-weight: 700;
+    }
+    .wf-fill { background: rgba(74,222,128,0.75); }
+    .wf-residual { background: rgba(248,113,113,0.75); color: #fff; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .muted { color: var(--text-muted); }
+    .tiny { font-size: 11px; }
+  </style>
 </head>
 <body>
   <header>
     <div class="header-left">
       <div class="logo">SLEW<span> · Phoenix exitability guard</span></div>
-      <div class="tagline">Stop-loss exit simulation · Corrective reduce-only orders · Proof record</div>
+      <div class="tagline">A stop-loss trigger is not a fill. SLEW checks the live book.</div>
     </div>
     <div class="status">
-      <span id="mode-dot" class="dot mock">● MOCK</span>
-      <span id="mode-label">Mock (fixtures)</span>
+      <span id="mode-dot" class="dot live">● LIVE MARKET DATA</span>
+      <span id="mode-label">Phoenix public REST API — no credentials</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-muted)">
+      <label style="display:flex;align-items:center;gap:4px;cursor:pointer;margin:0">
+        <input id="refresh-toggle" type="checkbox" checked />
+        Auto-refresh book (10s)
+      </label>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
-      <button id="connect-btn" class="btn">Connect Phoenix</button>
-      <button id="analyze-btn" class="btn primary">Analyze exitability</button>
-      <button id="refresh-btn" class="btn">Reset</button>
+      <button id="load-book-btn" class="btn primary">Load live Phoenix book</button>
+      <button id="reset-btn" class="btn">Reset</button>
     </div>
   </header>
 
   <div id="toast" class="toast"></div>
 
   <main>
-    <div class="connect-bar">
-      <strong>How SLEW works:</strong>
-      <ol style="margin:0;padding-left:18px;font-size:12px;color:var(--text-muted)">
-        <li>Connect to Phoenix — read positions, stop-loss conditions, and the live order book.</li>
-        <li>Run exitability analysis — simulate whether each stop-loss fills within its slippage band.</li>
-        <li>Review corrective reduce-only orders for the unsafe remainder that would stay exposed.</li>
-        <li>Sign and submit — one signed corrective transaction per unsafe position.</li>
-        <li>Reconcile the fill and produce a transaction-backed proof record of exposure removed.</li>
-      </ol>
+    <div class="connect-bar" style="display:block">
+      <strong>The question SLEW answers:</strong>
+      <span style="color:var(--text-muted);font-size:13px">
+        Your stop-loss triggered. How much of your position actually closed — and how much is still exposed to liquidation?
+      </span>
       <p style="font-size:11px;color:var(--text-muted);margin-top:8px">
-        Default mode is <strong>mock</strong> (deterministic fixtures, no mainnet). Switch to live only with real Phoenix API credentials and a real trader account.
+        Phoenix submits stop-losses as market orders with a slippage cap (default 10%). The trigger price is
+        <em>not</em> a guaranteed execution price. SLEW walks the real L2 order book and computes what can actually fill.
+        Order book and market data come from Phoenix's public REST API. SLEW proposes corrective orders — it never
+        claims a signature it did not create.
       </p>
     </div>
 
     <section>
-      <h2 class="section-title"><span class="icon">💼</span>Account &amp; positions</h2>
-      <div id="account-summary"></div>
-      <div id="positions-table"></div>
+      <h2 class="section-title"><span class="icon">1️⃣</span>Your position and your stop</h2>
+      <div class="card">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Market (Phoenix symbol)</label>
+            <select id="symbol"></select>
+          </div>
+          <div class="form-group">
+            <label>Position side</label>
+            <select id="side">
+              <option value="long">Long</option>
+              <option value="short">Short</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Position size (contracts)</label>
+            <input id="size" type="number" step="any" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Entry price (USDC)</label>
+            <input id="entryPrice" type="number" step="any" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Stop trigger price (USDC)</label>
+            <input id="triggerPrice" type="number" step="any" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Stop slippage cap (%)</label>
+            <input id="slippageCap" type="number" step="any" min="0.1" value="10" />
+          </div>
+          <div class="form-group">
+            <label>Collateral posted (USDC)</label>
+            <input id="collateral" type="number" step="any" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Venue liquidation price (optional)</label>
+            <input id="venueLiq" type="number" step="any" min="0" placeholder="leave blank = SLEW estimate" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="load-book-btn-2" class="btn primary">Load live Phoenix book</button>
+          <button id="preset-deep" class="btn">Scenario: deep book (BTC)</button>
+          <button id="preset-thin" class="btn">Scenario: thin book (SOL)</button>
+        </div>
+        <div style="margin-top:10px;padding:10px;background:var(--surface-hover);border:1px solid var(--border);border-radius:6px">
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Load real Phoenix trader state (optional)</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="authority-input" type="text" placeholder="Phoenix authority pubkey" style="flex:1;min-width:200px" />
+            <button id="load-trader-btn" class="btn">Load trader state</button>
+          </div>
+          <p class="tiny muted" style="margin-top:6px">
+            Public, credential-free endpoint — reads real positions, stop-loss triggers, collateral and margin.
+            No wallet connection required. Fills the form from the trader's first position with an active stop.
+          </p>
+        </div>
+        <p class="tiny muted" style="margin-top:8px">
+          Presets only fill these fields. Every number below is computed from the live book that Phoenix returns at that moment.
+        </p>
+      </div>
     </section>
 
     <section>
-      <h2 class="section-title"><span class="icon">🛑</span>Stop-loss exitability analysis</h2>
-      <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
-        Phoenix stop-losses submit market orders with a slippage cap (default 10%). The trigger price is not a guaranteed execution price. SLEW simulates how much of each position actually fills against the live order book, and how much remains exposed to liquidation.
-      </p>
-      <div id="exitability-table"></div>
+      <h2 class="section-title"><span class="icon">2️⃣</span>Live Phoenix order book</h2>
+      <div class="card">
+        <div id="book-meta"></div>
+        <div class="book-cols" id="book-table"></div>
+      </div>
     </section>
 
     <section>
-      <h2 class="section-title"><span class="icon">⚠️</span>Recommended corrective reduce-only orders</h2>
-      <div id="recommendations"></div>
+      <h2 class="section-title"><span class="icon">3️⃣</span>Exitability verdict</h2>
+      <div class="card" id="verdict-box"></div>
+      <div id="coverage-trend"></div>
     </section>
 
-    <section id="history-section">
-      <h2 class="section-title"><span class="icon">📜</span>Liquidation event history</h2>
-      <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
-        Structured Phoenix liquidation events for evidence-backed history — not invented failure scenarios.
-      </p>
-      <div id="history-box"></div>
-    </section>
-
-    <section id="proof-section">
-      <div id="proof-box"></div>
+    <section>
+      <h2 class="section-title"><span class="icon">4️⃣</span>Corrective reduce-only proposal</h2>
+      <div class="card" id="proposal-box"></div>
     </section>
   </main>
 
   <div class="hint">
-    SLEW is a product-demo build for the Solana/Phoenix hackathon (closes Dec 8, 10:00pm WAT).
-    The core question: <em>if my stop-loss triggers right now, will I actually get out before liquidation?</em>
-    Live mainnet signing requires Phoenix API credentials + Rise SDK integration (see src/phoenix-client.js, src/order.js).
+    SLEW — Phoenix stop-loss exitability guard. Solana / Phoenix Trade hackathon entry.
+    Market + order-book data: <span class="mono">https://perp-api.phoenix.trade/v1/view/</span> (public, credential-free).
+    Order signing requires a Phoenix trader session + Rise SDK; until then SLEW shows a <strong>proposal</strong>, never a signed fill.
   </div>
 
   <script type="module" src="src/main.js"></script>

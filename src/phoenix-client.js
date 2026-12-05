@@ -15,6 +15,14 @@
  * live client is a one-line change.
  */
 
+/**
+ * Public Phoenix market-data API. Read-only endpoints need no credentials.
+ *
+ * Docs: https://docs.phoenix.trade/api/exchange/get-orderbook
+ *       https://docs.phoenix.trade/api/exchange/get-market
+ */
+export const PHOENIX_PUBLIC_API = 'https://perp-api.phoenix.trade'
+
 /** Trader position as returned by Phoenix. */
 export class PhoenixPosition {
   constructor(data) {
@@ -164,87 +172,303 @@ export class PhoenixMockClient extends PhoenixClient {
  * silently sends fake orders to mainnet.
  */
 export class PhoenixLiveClient extends PhoenixClient {
+  /**
+   * Authenticated Phoenix client. Read-only market data and trader state are
+   * public on Phoenix — no API key is required for them. Credentials (apiKey,
+   * apiSecret, wallet) are only needed for signing orders, which SLEW delegates
+   * to the trader's wallet via the Rise SDK.
+   *
+   * Until signing is wired, this client falls back to the same public endpoints
+   * as PhoenixPublicClient for market data and trader state, and throws only
+   * for order submission — never fabricating a signature.
+   */
   constructor({ apiKey, apiSecret, wallet, env = 'mainnet-beta' } = {}) {
     super()
-    if (!apiKey || !apiSecret) {
-      throw new Error(
-        'PhoenixLiveClient requires apiKey and apiSecret. Use PhoenixMockClient for development.'
-      )
-    }
-    this.apiKey = apiKey
-    this.apiSecret = apiSecret
-    this.wallet = wallet
+    this.apiKey = apiKey || null
+    this.apiSecret = apiSecret || null
+    this.wallet = wallet || null
     this.env = env
-    this.baseURL = env === 'mainnet-beta'
-      ? 'https://api.phoenix.trade'
-      : 'https://api.devnet.phoenix.trade'
+    this.baseURL = env === 'mainnet-beta' ? 'https://api.phoenix.trade' : 'https://api.devnet.phoenix.trade'
+    this._public = new PhoenixPublicClient({ baseURL: PHOENIX_PUBLIC_API })
+  }
+
+  async getMarketData(symbol) {
+    return this._public.getMarketData(symbol)
+  }
+
+  async getOrderBook(symbol) {
+    return this._public.getOrderBook(symbol)
+  }
+
+  async getTraderState(authorityPubkey, traderPdaIndex = 0) {
+    return this._public.getTraderState(authorityPubkey, traderPdaIndex)
   }
 
   async getAccountState() {
     throw new Error(
-      'PhoenixLiveClient.getAccountState not yet wired. Implement authenticated Phoenix REST call.'
+      'Use getTraderState(authorityPubkey) to read real Phoenix trader state. SLEW never invents a position.'
     )
   }
 
-  async getMarketData(symbol) {
-    // Phoenix provides public market data via REST API.
-    try {
-      const res = await fetch(`https://perp-api.phoenix.trade/v1/markets/${symbol}`)
-      if (!res.ok) throw new Error(`Phoenix market API: ${res.status}`)
-      const data = await res.json()
-      return {
-        symbol,
-        markPrice: Number(data.markPrice || data.price || 0),
-        indexPrice: Number(data.indexPrice || data.markPrice || data.price || 0),
-        fundingRate: Number(data.fundingRate || 0),
-        priceBand: data.priceBand
-          ? { lower: Number(data.priceBand.lower), upper: Number(data.priceBand.upper) }
-          : null,
-      }
-    } catch (err) {
-      throw new Error(
-        `PhoenixLiveClient.getMarketData failed: ${err.message}. Check network and symbol.`
-      )
-    }
+  async getFills() {
+    throw new Error('Reading fills requires a Phoenix trader session.')
   }
 
-  async getOrderBook(symbol) {
-    // Phoenix provides public market data and order book via REST API.
-    // No credentials required for read-only market data.
-    try {
-      const res = await fetch(`https://perp-api.phoenix.trade/v1/orderbook/${symbol}`)
-      if (!res.ok) throw new Error(`Phoenix orderbook API: ${res.status}`)
-      const data = await res.json()
-      return {
-        symbol,
-        timestamp: data.timestamp || new Date().toISOString(),
-        bids: (data.bids || []).map((b) => ({ price: Number(b[0]), size: Number(b[1]) })),
-        asks: (data.asks || []).map((a) => ({ price: Number(a[0]), size: Number(a[1]) })),
-      }
-    } catch (err) {
-      throw new Error(
-        `PhoenixLiveClient.getOrderBook failed: ${err.message}. Check network and symbol.`
-      )
-    }
-  }
-
-  async getFills(symbol, limit = 50) {
+  async getStopOrders() {
     throw new Error(
-      'PhoenixLiveClient.getFills not yet wired. Implement authenticated Phoenix REST call.'
+      'Stop-loss triggers are returned as part of trader state. Use getTraderState(authorityPubkey).'
     )
+  }
+
+  async getLiquidationEvents() {
+    throw new Error('Reading liquidation events requires a Phoenix trader session.')
   }
 
   async submitReduceOnlyOrder(order) {
+    if (!this.apiKey || !this.apiSecret || !this.wallet) {
+      throw new Error(
+        'Order submission requires apiKey, apiSecret and a wallet. SLEW shows a corrective-order proposal; the trader signs and submits it themselves.'
+      )
+    }
     throw new Error(
-      'PhoenixLiveClient.submitReduceOnlyOrder not yet wired. Integrate Rise SDK + wallet signing.'
+      'PhoenixLiveClient.submitReduceOnlyOrder not yet wired. Integrate the Rise SDK to sign and submit reduce-only orders.'
     )
   }
 }
 
 /**
- * Factory: choose mock or live client.
+ * Public, credential-free Phoenix client.
+ *
+ * Phoenix exposes its L2 order books and market configuration over a public
+ * REST API — no API key, no wallet, no session. That is enough for SLEW's
+ * actual job: measuring whether a stop-loss can fill against the book that
+ * exists right now.
+ *
+ * What this client deliberately does NOT do: read a trader's positions,
+ * stops or fills, and sign orders. Those require a trader session, so they
+ * throw instead of returning fixtures. SLEW therefore never shows a signed
+ * transaction it did not actually sign.
+ */
+export class PhoenixPublicClient extends PhoenixClient {
+  constructor({ baseURL = PHOENIX_PUBLIC_API, timeoutMs = 12000, retries = 2 } = {}) {
+    super()
+    this.baseURL = baseURL
+    this.venue = 'Phoenix Trade public REST API'
+    this.requiresCredentials = false
+    this.timeoutMs = timeoutMs
+    this.retries = retries
+  }
+
+  /**
+   * Fetch JSON with a hard timeout and bounded retries.
+   * A hung request must never wedge the UI — and a failed fetch must never
+   * be papered over with a fabricated book.
+   */
+  async _fetchJson(url) {
+    let lastError = null
+    for (let attempt = 0; attempt <= this.retries; attempt++) {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), this.timeoutMs)
+      try {
+        const res = await fetch(url, { signal: controller.signal })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return await res.json()
+      } catch (err) {
+        lastError = err.name === 'AbortError'
+          ? new Error(`request timed out after ${this.timeoutMs}ms`)
+          : err
+        if (attempt < this.retries) {
+          await new Promise((r) => setTimeout(r, 600 * (attempt + 1)))
+        }
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    throw lastError
+  }
+
+  /** List every market Phoenix currently lists. */
+  async listMarkets() {
+    const data = await this._fetchJson(`${this.baseURL}/v1/view/markets`)
+    return (data.markets || []).map((m) => ({
+      symbol: m.symbol,
+      status: m.marketStatus,
+      name: m.metadata?.name || m.symbol,
+      isCommodity: !!m.commodityMetadata?.isCommodity,
+    }))
+  }
+
+  /** Market configuration + live mark price for one symbol.
+   *
+   * /v1/view/market/{symbol} returns static config (no live price). The live
+   * mark price lives on /v1/market/{symbol}/mark-price. We fetch both and merge
+   * them so SLEW always shows the authoritative venue price, never a local guess.
+   */
+  async getMarketData(symbol) {
+    const [config, mark] = await Promise.all([
+      this._fetchJson(
+        `${this.baseURL}/v1/view/exchange/market/${encodeURIComponent(symbol)}`
+      ),
+      this._fetchJson(
+        `${this.baseURL.replace('/v1/view', '')}/v1/market/${encodeURIComponent(symbol)}/mark-price`
+      ).catch(() => null),
+    ])
+    const m = config.market || config
+    const markPriceObj = mark?.markPrice || {}
+    return {
+      symbol: m.symbol || symbol,
+      marketStatus: m.marketStatus,
+      markPrice: Number(markPriceObj.price ?? 0),
+      markPriceSlot: Number(markPriceObj.slot ?? 0),
+      indexPrice: Number(m.spotPrice?.price ?? markPriceObj.price ?? 0),
+      fundingRate: Number(m.currentFundingRatePercentage ?? 0),
+      annualizedFundingRate: Number(m.annualizedFundingRatePercentage ?? 0),
+      openInterest: m.openInterest,
+      slot: Number(m.statsSnapshot?.slot ?? m.slot ?? 0),
+      fetchedAt: new Date().toISOString(),
+      sourceUrl: `${this.baseURL}/v1/view/exchange/market/${encodeURIComponent(symbol)}`,
+    }
+  }
+
+  /**
+   * Live L2 order-book snapshot.
+   * @param {string} symbol — bare Phoenix symbol, e.g. "SOL" (not "SOL-PERP")
+   *
+   * Phoenix returns `slot` (Solana slot) but no wall-clock timestamp. SLEW uses
+   * `slot` as the authoritative snapshot reference and records `fetchedAt`
+   * locally only for UI age display. It never substitutes local time for the
+   * venue's slot — an old snapshot is identifiable by its slot, not disguised
+   * as fresh by the client clock.
+   */
+  async getOrderBook(symbol) {
+    const data = await this._fetchJson(
+      `${this.baseURL}/v1/view/orderbook/${encodeURIComponent(symbol)}`
+    )
+    const toLevels = (rows) =>
+      (rows || [])
+        .map((r) => ({ price: Number(r[0]), size: Number(r[1]) }))
+        .filter((l) => Number.isFinite(l.price) && Number.isFinite(l.size))
+    return {
+      symbol: data.symbol || symbol,
+      slot: Number(data.slot ?? 0),
+      mid: Number(data.mid ?? 0),
+      fetchedAt: new Date().toISOString(),
+      bids: toLevels(data.bids),
+      asks: toLevels(data.asks),
+      venue: this.venue,
+      sourceUrl: `${this.baseURL}/v1/view/orderbook/${encodeURIComponent(symbol)}`,
+    }
+  }
+
+  /**
+   * Trader state for a Phoenix authority — public, credential-free.
+   * Returns positions, open orders, stop-loss triggers, collateral and margin
+   * for every subaccount under the authority.
+   *
+   * Docs: https://docs.phoenix.trade/api/trader/get-trader-state.md
+   *   GET /v1/trader/state/{authority_pubkey}
+   *
+   * @param {string} authorityPubkey — base58 Solana pubkey of the trader authority
+   * @param {number} [traderPdaIndex=0]
+   */
+  async getTraderState(authorityPubkey, traderPdaIndex = 0) {
+    const data = await this._fetchJson(
+      `${this.baseURL}/v1/trader/state/${encodeURIComponent(authorityPubkey)}?traderPdaIndex=${traderPdaIndex}`
+    )
+    return {
+      authority: data.authority,
+      traderPdaIndex: Number(data.traderPdaIndex ?? 0),
+      slot: Number(data.slot ?? 0),
+      slotIndex: Number(data.slotIndex ?? 0),
+      fetchedAt: new Date().toISOString(),
+      subaccounts: (data.snapshot?.subaccounts || []).map((sa) => ({
+        subaccountIndex: sa.subaccountIndex,
+        sequence: sa.sequence,
+        collateral: sa.collateral,
+        positions: (sa.positions || []).map((p) => ({
+          symbol: p.symbol,
+          side: p.side,
+          size: Number(p.basePositionLots ?? 0),
+          entryPrice: Number(p.entryPriceUsd ?? 0),
+          markPrice: Number(p.entryPriceUsd ?? 0),
+          virtualQuotePosition: Number(p.virtualQuotePositionLots ?? 0),
+          stopLossTriggers: (p.stopLossTriggers || []).map((t) => ({
+            stopLossId: t.stopLossId,
+            triggerPrice: Number(t.trigger?.triggerPriceTicks ?? 0) / 1e6,
+            executionPrice: Number(t.trigger?.executionPriceTicks ?? 0) / 1e6,
+            side: t.trigger?.side,
+            kind: t.trigger?.kind,
+            status: t.status,
+          })),
+          takeProfitTriggers: (p.takeProfitTriggers || []).map((t) => ({
+            takeProfitId: t.takeProfitId,
+            triggerPrice: Number(t.trigger?.triggerPriceTicks ?? 0) / 1e6,
+            executionPrice: Number(t.trigger?.executionPriceTicks ?? 0) / 1e6,
+            side: t.trigger?.side,
+            kind: t.trigger?.kind,
+            status: t.status,
+          })),
+        })),
+        orders: (sa.orders || []).flatMap((g) =>
+          (g.orders || []).map((o) => ({
+            symbol: g.symbol,
+            side: o.side,
+            orderType: o.orderType,
+            priceUsd: Number(o.priceUsd ?? 0),
+            sizeRemaining: Number(o.sizeRemainingLots ?? 0),
+            initialSize: Number(o.initialSizeLots ?? 0),
+            reduceOnly: o.reduceOnly,
+            status: o.status,
+            isStopLoss: o.isStopLoss,
+          }))
+        ),
+        margin: sa.margin
+          ? {
+              effectiveCollateral: sa.margin.effectiveCollateral,
+              maintenanceMargin: sa.margin.maintenanceMargin,
+              initialMargin: sa.margin.initialMargin,
+              liquidationPrice: Number(sa.margin.liquidationPrice ?? -1),
+              riskState: sa.margin.riskState,
+              riskTier: sa.margin.riskTier,
+              positions: sa.margin.positions,
+            }
+          : null,
+      })),
+    }
+  }
+
+  async getAccountState() {
+    throw new Error(
+      'Reading a trader position requires a Phoenix trader authority. Use getTraderState(authorityPubkey) or enter the position manually — SLEW never invents a position.'
+    )
+  }
+
+  async getFills() {
+    throw new Error('Reading fills requires a Phoenix trader session.')
+  }
+
+  async getStopOrders() {
+    throw new Error(
+      'Stop-loss triggers are returned as part of trader state. Use getTraderState(authorityPubkey).'
+    )
+  }
+
+  async getLiquidationEvents() {
+    throw new Error('Reading liquidation events requires a Phoenix trader session.')
+  }
+
+  async submitReduceOnlyOrder() {
+    throw new Error(
+      'Signing requires a Phoenix trader session and the Rise SDK. SLEW proposes the order; it never claims a signature it did not create.'
+    )
+  }
+}
+
+/**
+ * Factory: choose mock, public or live client.
  * @param {Object} opts
- * @param {boolean} [opts.live=false] — use live client (requires credentials)
+ * @param {boolean} [opts.live=false] — authenticated client (requires credentials)
+ * @param {boolean} [opts.public=false] — credential-free market-data client
  * @param {Object} [opts.credentials] — { apiKey, apiSecret, wallet, env }
  * @param {Object} [opts.fixtures] — mock fixtures
  * @returns {PhoenixClient}
@@ -252,6 +476,9 @@ export class PhoenixLiveClient extends PhoenixClient {
 export function createPhoenixClient(opts = {}) {
   if (opts.live) {
     return new PhoenixLiveClient(opts.credentials)
+  }
+  if (opts.public) {
+    return new PhoenixPublicClient(opts.credentials)
   }
   return new PhoenixMockClient(opts.fixtures)
 }

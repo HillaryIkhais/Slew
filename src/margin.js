@@ -43,6 +43,11 @@
 /**
  * Calculate the liquidation price for a position.
  *
+ * If the position carries `venueLiquidationPrice` (the authoritative value
+ * copied from the venue's own UI/API), that value wins. SLEW never silently
+ * substitutes its own estimate for the venue's number — the estimate is only
+ * used when the trader did not supply one, and the UI labels which it is.
+ *
  * For a long position: price falls → unrealised loss grows → liquidation when
  * loss equals available margin above maintenance.
  *
@@ -56,6 +61,9 @@
  */
 export function liquidationPrice(pos) {
   if (!pos || pos.size <= 0 || pos.entryPrice <= 0) return null
+  if (pos.venueLiquidationPrice != null && Number.isFinite(Number(pos.venueLiquidationPrice))) {
+    return Number(pos.venueLiquidationPrice)
+  }
   const notional = pos.size * pos.entryPrice
   if (notional <= 0) return null
 

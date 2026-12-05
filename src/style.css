@@ -324,3 +324,25 @@ td.monospace {
   border-top: 1px solid var(--border);
   padding-top: 16px;
 }
+
+/* Authority input card (trader state loader) */
+.auth-card input {
+  width: 100%;
+  min-width: 200px;
+}
+
+/* Coverage trend banner overrides: use existing .banner classes */
+.coverage-trend {
+  margin-top: 10px;
+}
+
+/* Auto-refresh label */
+header .status + div {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+header .status + div label {
+  margin: 0;
+  cursor: pointer;
+}

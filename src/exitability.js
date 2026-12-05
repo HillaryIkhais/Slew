@@ -109,6 +109,11 @@ export function analyseExitability(position, book, stop) {
     slippageFloorOrCeil: sim.slippageFloor ?? sim.slippageCeil,
     fullyFilled: sim.fullyFilled,
     liquidationPrice: liq,
+    liquidationPriceSource:
+      position.venueLiquidationPrice != null &&
+      Number.isFinite(Number(position.venueLiquidationPrice))
+        ? 'venue'
+        : 'estimate',
     wouldLiquidateIfUnfilled: sim.wouldLiquidateIfUnfilled,
     distanceToLiqPct: dist,
     correctiveOrder,
