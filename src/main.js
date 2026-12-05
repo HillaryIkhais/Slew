@@ -689,7 +689,7 @@ function renderBook() {
       <div class="tiny muted" style="text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">
         Bids (a long stop-loss sells here)
       </div>
-      <table>
+      <table class="ladder">
         <thead><tr><th>Price</th><th>Size</th><th></th></tr></thead>
         <tbody>${bidRows || '<tr><td colspan="3" class="muted">no bids</td></tr>'}</tbody>
       </table>
@@ -698,7 +698,7 @@ function renderBook() {
       <div class="tiny muted" style="text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">
         Asks (a short stop-loss buys here)
       </div>
-      <table>
+      <table class="ladder">
         <thead><tr><th>Price</th><th>Size</th><th></th></tr></thead>
         <tbody>${askRows || '<tr><td colspan="3" class="muted">no asks</td></tr>'}</tbody>
       </table>
@@ -759,8 +759,8 @@ function renderCoverageTrend() {
   }).join(' → ')
 
   const change = deteriorated
-    ? `<span class="mono" style="color:var(--danger)">DETERIORATING: ${first.coverage} → ${latest.coverage}</span>`
-    : `<span class="mono" style="color:var(--success)">stable: ${first.coverage} → ${latest.coverage}</span>`
+    ? `<span class="mono" style="color:var(--data-bad)">DETERIORATING: ${first.coverage} → ${latest.coverage}</span>`
+    : `<span class="mono" style="color:var(--data-good)">stable: ${first.coverage} → ${latest.coverage}</span>`
 
   el.coverageTrend.innerHTML = `
     <div class="banner ${deteriorated ? 'danger' : 'info'}" style="margin-top:10px">
