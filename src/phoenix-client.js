@@ -365,7 +365,48 @@ export class PhoenixPublicClient extends PhoenixClient {
       slot: Number(m.statsSnapshot?.slot ?? m.slot ?? 0),
       fetchedAt: new Date().toISOString(),
       sourceUrl: `${this.baseURL}/v1/view/exchange/market/${encodeURIComponent(symbol)}`,
+      // Market specifications for lot-to-size conversion
+      baseLotsDecimals: Number(m.units?.baseLotsDecimals ?? 0),
+      tickSizeInQuoteLotsPerBaseLot: Number(m.units?.tickSizeInQuoteLotsPerBaseLot ?? 0),
+      tickSize: m.units?.tickSizeInQuoteLotsPerBaseLot != null
+        ? Math.pow(10, -Number(m.units.tickSizeInQuoteLotsPerBaseLot.toString().split('.')[1]?.length ?? 0))
+        : null,
     }
+  }
+
+  /** Market specifications keyed by symbol. Fetches and caches specs for
+   * converting basePositionLots to human-readable position sizes. */
+  async getMarketSpecs(symbols) {
+    const specs = {}
+    for (const symbol of symbols) {
+      try {
+        const m = await this.getMarketData(symbol)
+        specs[symbol] = {
+          baseLotsDecimals: m.baseLotsDecimals,
+          tickSizeInQuoteLotsPerBaseLot: m.tickSizeInQuoteLotsPerBaseLot,
+          tickSize: m.tickSize,
+        }
+      } catch (err) {
+        specs[symbol] = { baseLotsDecimals: 0, tickSizeInQuoteLotsPerBaseLot: 0, tickSize: null }
+      }
+    }
+    return specs
+  }
+
+  /** Convert basePositionLots to human-readable size using market specs. */
+  lotsToSize(lots, baseLotsDecimals) {
+    if (lots == null || lots === 0) return 0
+    const divisor = Math.pow(10, baseLotsDecimals)
+    return Number(lots) / divisor
+  }
+
+  /** Convert price ticks (e.g. triggerPriceTicks) to human-readable price. */
+  ticksToPrice(ticks, tickSizeInQuoteLotsPerBaseLot) {
+    if (ticks == null || ticks === 0) return 0
+    // Phoenix prices are in quote lots; tickSizeInQuoteLotsPerBaseLot
+    // tells us the decimal scale. Divide by 10^scale to get the price.
+    const scale = Math.abs(tickSizeInQuoteLotsPerBaseLot)
+    return Number(ticks) / Math.pow(10, scale)
   }
 
   /**
@@ -413,6 +454,12 @@ export class PhoenixPublicClient extends PhoenixClient {
     const data = await this._fetchJson(
       `${this.baseURL}/v1/trader/state/${encodeURIComponent(authorityPubkey)}?traderPdaIndex=${traderPdaIndex}`
     )
+
+    // Collect all symbols to fetch market specs for lot-to-size conversion
+    const allPositions = (data.snapshot?.subaccounts || []).flatMap((sa) => sa.positions || [])
+    const symbols = [...new Set(allPositions.map((p) => p.symbol))]
+    const specs = await this.getMarketSpecs(symbols).catch(() => ({}))
+
     return {
       authority: data.authority,
       traderPdaIndex: Number(data.traderPdaIndex ?? 0),
@@ -423,30 +470,41 @@ export class PhoenixPublicClient extends PhoenixClient {
         subaccountIndex: sa.subaccountIndex,
         sequence: sa.sequence,
         collateral: sa.collateral,
-        positions: (sa.positions || []).map((p) => ({
-          symbol: p.symbol,
-          side: p.side,
-          size: Number(p.basePositionLots ?? 0),
-          entryPrice: Number(p.entryPriceUsd ?? 0),
-          markPrice: Number(p.entryPriceUsd ?? 0),
-          virtualQuotePosition: Number(p.virtualQuotePositionLots ?? 0),
-          stopLossTriggers: (p.stopLossTriggers || []).map((t) => ({
-            stopLossId: t.stopLossId,
-            triggerPrice: Number(t.trigger?.triggerPriceTicks ?? 0) / 1e6,
-            executionPrice: Number(t.trigger?.executionPriceTicks ?? 0) / 1e6,
-            side: t.trigger?.side,
-            kind: t.trigger?.kind,
-            status: t.status,
-          })),
-          takeProfitTriggers: (p.takeProfitTriggers || []).map((t) => ({
-            takeProfitId: t.takeProfitId,
-            triggerPrice: Number(t.trigger?.triggerPriceTicks ?? 0) / 1e6,
-            executionPrice: Number(t.trigger?.executionPriceTicks ?? 0) / 1e6,
-            side: t.trigger?.side,
-            kind: t.trigger?.kind,
-            status: t.status,
-          })),
-        })),
+        positions: (sa.positions || []).map((p) => {
+          const spec = specs[p.symbol] || {}
+          const size = this.lotsToSize(p.basePositionLots, spec.baseLotsDecimals)
+          const entryPrice = this.ticksToPrice(p.entryPriceUsd, spec.tickSizeInQuoteLotsPerBaseLot)
+          return {
+            symbol: p.symbol,
+            side: p.side,
+            size,
+            entryPrice,
+            markPrice: entryPrice, // mark price comes from separate market data feed
+            rawBasePositionLots: p.basePositionLots,
+            rawEntryPriceUsd: p.entryPriceUsd,
+            marketSpecs: spec,
+            virtualQuotePosition: Number(p.virtualQuotePositionLots ?? 0),
+            stopLossTriggers: (p.stopLossTriggers || []).map((t) => ({
+              stopLossId: t.stopLossId,
+              triggerPrice: Number(t.trigger?.triggerPriceTicks ?? 0) / 1e6,
+              executionPrice: Number(t.trigger?.executionPriceTicks ?? 0) / 1e6,
+              slippageBps: t.trigger?.executionPriceTicks != null && t.trigger?.triggerPriceTicks != null
+                ? Math.abs(Number(t.trigger.executionPriceTicks) - Number(t.trigger.triggerPriceTicks)) / Number(t.trigger.triggerPriceTicks) * 10000
+                : null,
+              side: t.trigger?.side,
+              kind: t.trigger?.kind,
+              status: t.status,
+            })),
+            takeProfitTriggers: (p.takeProfitTriggers || []).map((t) => ({
+              takeProfitId: t.takeProfitId,
+              triggerPrice: Number(t.trigger?.triggerPriceTicks ?? 0) / 1e6,
+              executionPrice: Number(t.trigger?.executionPriceTicks ?? 0) / 1e6,
+              side: t.trigger?.side,
+              kind: t.trigger?.kind,
+              status: t.status,
+            })),
+          }
+        }),
         orders: (sa.orders || []).flatMap((g) =>
           (g.orders || []).map((o) => ({
             symbol: g.symbol,

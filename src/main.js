@@ -29,6 +29,7 @@ import { buildWaterfall, unprotectedRemainder } from './liquidity-waterfall.js'
 import { compareCoverage } from './stop-coverage-monitor.js'
 import { runExitabilityAudit } from './market-audit.js'
 import { createDepthCanvas } from './depth-canvas.js'
+import { calculateFragilityCurve, formatScenario } from './liquidity-fragility.js'
 
 // ---------------------------------------------------------------------------
 // State
@@ -87,6 +88,9 @@ const el = {
   runAuditBtn: document.getElementById('run-audit-btn'),
   depthCanvas: document.getElementById('depth-canvas'),
   instrumentMeta: document.getElementById('instrument-meta'),
+  fragilityBtn: document.getElementById('run-fragility-btn'),
+  fragilityStatus: document.getElementById('fragility-status'),
+  fragilityBox: document.getElementById('fragility-box'),
   toast: document.getElementById('toast'),
 }
 
@@ -530,6 +534,128 @@ async function loadLiveBook() {
 }
 
 // ---------------------------------------------------------------------------
+// Liquidity fragility stress test
+// ---------------------------------------------------------------------------
+
+async function runFragilityStress() {
+  const b = state.book
+  if (!b) {
+    setToast('Load a live book first', 'error')
+    return
+  }
+  const position = readPosition()
+  if (!position.size || !position.entryPrice) {
+    setToast('Enter position size and entry price first', 'error')
+    return
+  }
+
+  el.fragilityBtn.disabled = true
+  el.fragilityStatus.textContent = 'Running fragility stress test…'
+  try {
+    // Build stop config from trader state if available, else manual inputs
+    let stop = null
+    if (state.traderState) {
+      for (const sa of state.traderState.subaccounts) {
+        const pos = sa.positions.find((p) => p.symbol === position.symbol)
+        if (pos && pos.stopLossTriggers) {
+          const activeStop = pos.stopLossTriggers.find((t) => t.status === 'active')
+          if (activeStop) {
+            let slippageCap = 0.10
+            if (activeStop.executionPrice && activeStop.triggerPrice) {
+              if (position.side === 'long') {
+                slippageCap = Math.max(0, (activeStop.triggerPrice - activeStop.executionPrice) / activeStop.triggerPrice)
+              } else {
+                slippageCap = Math.max(0, (activeStop.executionPrice - activeStop.triggerPrice) / activeStop.triggerPrice)
+              }
+            }
+            stop = {
+              symbol: position.symbol,
+              side: position.side,
+              triggerPrice: activeStop.triggerPrice,
+              slippageCap,
+              size: position.size,
+              source: 'trader_state',
+            }
+            break
+          }
+        }
+      }
+    }
+    if (!stop) {
+      stop = {
+        symbol: position.symbol,
+        side: position.side,
+        triggerPrice: Number(el.triggerPrice.value) || position.entryPrice * 0.95,
+        slippageCap: (Number(el.slippageCap.value) || 10) / 100,
+        size: position.size,
+        source: 'manual',
+      }
+    }
+
+    const curve = calculateFragilityCurve(position, b, stop, [0, 20, 40, 60, 80, 100])
+    state.fragilityCurve = curve
+    renderFragility(curve, stop)
+
+    el.fragilityStatus.textContent = `Fragility threshold: ${curve.fragilityThresholdPct ?? 'none'}% depth withdrawn before coverage breaks`
+    setToast('Fragility stress test complete', 'success')
+  } catch (err) {
+    setToast('Fragility test failed: ' + err.message, 'error')
+  } finally {
+    el.fragilityBtn.disabled = false
+  }
+}
+
+function renderFragility(curve, stop) {
+  const rows = curve.scenarios.map((s) => {
+    const f = formatScenario(s)
+    return `
+      <tr>
+        <td class="mono">${escapeHtml(f.label)}</td>
+        <td class="mono">${f.depthWithdrawalPct}%</td>
+        <td class="v-${f.badge}">${f.coveragePct}%</td>
+        <td class="mono">${escapeHtml(f.executableSize)}</td>
+        <td class="mono">${escapeHtml(f.remainingSize)}</td>
+        <td class="mono">${escapeHtml(f.averageFillPrice)}</td>
+      </tr>
+    `
+  }).join('')
+
+  const thresholdMsg = curve.fragilityThresholdPct !== null
+    ? `Coverage breaks after ${curve.fragilityThresholdPct}% of book depth is withdrawn.`
+    : 'Coverage holds at all tested withdrawal levels.'
+
+  el.fragilityBox.innerHTML = `
+    <div style="margin-bottom:12px">
+      <span class="mono tiny muted">Position: ${escapeHtml(fmtCompact(curve.positionSize))} ${escapeHtml(curve.symbol)} ${escapeHtml(curve.side)}</span>
+      <span class="mono tiny muted" style="margin-left:12px">Trigger: ${escapeHtml(fmtPrice(curve.triggerPrice))}</span>
+      <span class="mono tiny muted" style="margin-left:12px">Base coverage: ${curve.baseCoveragePct.toFixed(1)}%</span>
+      <span class="mono tiny muted" style="margin-left:12px">${curve.isFragile ? '⚠ FRAGILE' : '✓ RESILIENT'}</span>
+    </div>
+    <table class="audit-table" style="font-size:12px">
+      <thead>
+        <tr>
+          <th>Scenario</th>
+          <th style="text-align:center">Depth withdrawn</th>
+          <th style="text-align:center">Coverage</th>
+          <th style="text-align:center">Executable</th>
+          <th style="text-align:center">Remaining</th>
+          <th style="text-align:center">Avg fill</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div style="margin-top:8px;padding:10px;background:var(--surface-hover);border:1px solid var(--border);border-radius:6px">
+      <div class="mono tiny muted">${thresholdMsg}</div>
+      <div style="margin-top:4px" class="mono tiny muted">
+        Scenarios are stress tests from the live captured snapshot — they are
+        illustrative, not forecasts. Coverage below 100% means your stop can
+        fail without price moving against you.
+      </div>
+    </div>
+  `
+}
+
+// ---------------------------------------------------------------------------
 // Real trader state (public, credential-free)
 // ---------------------------------------------------------------------------
 
@@ -719,17 +845,71 @@ function runAnalysis() {
     return
   }
 
-  const stop = {
-    symbol: position.symbol,
-    side: position.side,
-    triggerPrice: Number(el.triggerPrice.value) || null,
-    slippageCap: (Number(el.slippageCap.value) || 10) / 100,
-    size: position.size,
+  // Build stop configuration: use the trader's actual stop-loss trigger if
+  // available (from real trader state), otherwise fall back to manual inputs.
+  let stop = null
+  if (state.traderState) {
+    for (const sa of state.traderState.subaccounts) {
+      const pos = sa.positions.find((p) => p.symbol === position.symbol)
+      if (pos && pos.stopLossTriggers) {
+        const activeStop = pos.stopLossTriggers.find((t) => t.status === 'active')
+        if (activeStop) {
+          // Derive slippage cap from the stop's execution price vs trigger price.
+          // Phoenix stop-losses are market orders with a slippage cap; the
+          // executionPriceTicks is the worst price the trader will accept.
+          let slippageCap = 0.10 // default 10%
+          if (activeStop.executionPrice && activeStop.triggerPrice) {
+            if (position.side === 'long') {
+              // Long stop = market sell, execution below trigger
+              slippageCap = Math.max(0, (activeStop.triggerPrice - activeStop.executionPrice) / activeStop.triggerPrice)
+            } else {
+              // Short stop = market buy, execution above trigger
+              slippageCap = Math.max(0, (activeStop.executionPrice - activeStop.triggerPrice) / activeStop.triggerPrice)
+            }
+          }
+          stop = {
+            symbol: position.symbol,
+            side: position.side,
+            triggerPrice: activeStop.triggerPrice,
+            slippageCap,
+            size: position.size,
+            source: 'trader_state',
+            stopLossId: activeStop.stopLossId,
+            kind: activeStop.kind,
+          }
+          break
+        }
+      }
+    }
+  }
+
+  // Fall back to manual inputs if no trader stop was found
+  if (!stop) {
+    stop = {
+      symbol: position.symbol,
+      side: position.side,
+      triggerPrice: Number(el.triggerPrice.value) || null,
+      slippageCap: (Number(el.slippageCap.value) || 10) / 100,
+      size: position.size,
+      source: 'manual',
+    }
+  }
+
+  // Use venue liquidation price from trader state margin if available
+  if (state.traderState) {
+    for (const sa of state.traderState.subaccounts) {
+      const pos = sa.positions.find((p) => p.symbol === position.symbol)
+      if (pos && sa.margin && sa.margin.liquidationPrice > 0) {
+        position.venueLiquidationPrice = sa.margin.liquidationPrice
+        break
+      }
+    }
   }
 
   const result = analyseExitability(position, b, stop)
   state.analysis = result
-  renderVerdict(result, position)
+  state.stopSource = stop.source
+  renderVerdict(result, position, stop)
   renderProposal(result, position)
 
   // Track coverage for deterioration monitoring.
@@ -791,7 +971,7 @@ function collapseWaterfall(levels, maxSegments = 10) {
   }
 }
 
-function renderVerdict(r, position) {
+function renderVerdict(r, position, stop) {
   const coverage = position.size > 0 ? (r.executableSize / position.size) * 100 : 0
   const riskClass = r.riskLevel === 'SAFE' ? 'good' : r.riskLevel === 'PARTIAL' ? 'warn' : 'bad'
   const residualNotional = r.remainingSize * (r.averageFillPrice || position.entryPrice)
@@ -799,6 +979,10 @@ function renderVerdict(r, position) {
   const collapsed = collapseWaterfall(r.filledLevels || [])
   const waterfall = buildWaterfall(collapsed.segments, r.positionSize, r.slippageFloorOrCeil || 0, r.side)
   const remainder = unprotectedRemainder(r.positionSize, r.executableSize)
+
+  const stopSourceLabel = stop?.source === 'trader_state'
+    ? `<span class="mono tiny muted">live trader stop #${escapeHtml(String(stop.stopLossId ?? ''))} · kind ${escapeHtml(String(stop.kind ?? ''))}</span>`
+    : `<span class="mono tiny muted">manual inputs</span>`
 
   const banner = r.riskLevel === 'SAFE'
     ? `<div class="banner banner--success"><b>FULL EXIT.</b> The live book can absorb this whole position inside the stop's ${escapeHtml(fmtPct(r.slippageCap))} slippage band. The stop is likely to close you out.</div>`
@@ -810,6 +994,9 @@ function renderVerdict(r, position) {
   el.verdictBox.setAttribute('data-risk', String(r.riskLevel || ''))
   el.verdictBox.innerHTML = `
     ${banner}
+    <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); margin-bottom: 8px">
+      Stop source: ${stopSourceLabel} · stop trigger <b>${escapeHtml(fmtPrice(r.triggerPrice))}</b> · slippage cap <b>${escapeHtml(fmtPct(r.slippageCap))}</b>
+    </div>
     <div class="verdict-row">
       <div class="verdict__cell">
         <div class="verdict__label">Coverage</div>
@@ -965,6 +1152,7 @@ el.resetBtn.addEventListener('click', () => {
   setToast('Reset', 'info')
 })
 el.loadTraderBtn.addEventListener('click', () => loadTraderState())
+el.fragilityBtn.addEventListener('click', runFragilityStress)
 
 if (el.refreshToggle) {
   el.refreshToggle.addEventListener('change', () => {

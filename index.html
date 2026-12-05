@@ -212,6 +212,28 @@
           <div class="book-cols" id="book-table"></div>
           <div id="coverage-trend"></div>
         </section>
+
+        <!-- ==============================================================
+             LIQUIDITY FRAGILITY — how much depth can disappear before
+             your stop stops protecting you?
+             ============================================================== -->
+        <section class="band">
+          <div class="band__head">
+            <h2 class="band__title">Liquidity fragility — stop survivability under stress</h2>
+            <p class="band__note">
+              A stop that fills today may not fill tomorrow. This stress test
+              progressively withdraws depth from the live Phoenix order book
+              and recalculates how much of your stop-loss can still execute.
+              Coverage below 100% means your stop is fragile — it can fail
+              without the market moving against you.
+            </p>
+          </div>
+          <div class="row" style="margin-bottom: var(--s4)">
+            <button id="run-fragility-btn" class="btn btn--primary">Run fragility stress test</button>
+            <span id="fragility-status" class="mono tiny muted"></span>
+          </div>
+          <div id="fragility-box"></div>
+        </section>
       </main>
     </div>
 
