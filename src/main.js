@@ -28,6 +28,7 @@ import { analyseExitability } from './exitability.js'
 import { buildWaterfall, unprotectedRemainder } from './liquidity-waterfall.js'
 import { compareCoverage } from './stop-coverage-monitor.js'
 import { runExitabilityAudit } from './market-audit.js'
+import { createDepthCanvas } from './depth-canvas.js'
 
 // ---------------------------------------------------------------------------
 // State
@@ -84,8 +85,15 @@ const el = {
   auditBox: document.getElementById('audit-box'),
   auditStatus: document.getElementById('audit-status'),
   runAuditBtn: document.getElementById('run-audit-btn'),
+  depthCanvas: document.getElementById('depth-canvas'),
+  instrumentMeta: document.getElementById('instrument-meta'),
   toast: document.getElementById('toast'),
 }
+
+// The signature visual: the exit-depth profile. It is fed the same book and
+// the same verdict as the numbers beneath it, so the picture and the text
+// can never disagree.
+const depth = createDepthCanvas(el.depthCanvas)
 
 // ---------------------------------------------------------------------------
 // Formatting helpers
@@ -224,7 +232,7 @@ async function runAudit() {
   } catch (err) {
     el.auditStatus.textContent = ''
     el.auditBox.innerHTML =
-      `<div class="banner danger">Audit failed: ${escapeHtml(err.message)}</div>`
+      `<div class="banner banner--danger">Audit failed: ${escapeHtml(err.message)}</div>`
     setToast('Audit failed: ' + err.message, 'error')
   } finally {
     el.runAuditBtn.disabled = false
@@ -249,21 +257,21 @@ function renderAudit(result, { live }) {
 
   const metrics = `
     <div class="audit-headline">
-      <div class="metric">
-        <div class="metric-label">Would fully fill</div>
-        <div class="metric-value safe">${s.counts.full} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Would fully fill</div>
+        <div class="verdict__value good">${s.counts.full} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Partial fill</div>
-        <div class="metric-value warning">${s.counts.partial} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Partial fill</div>
+        <div class="verdict__value warn">${s.counts.partial} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
       </div>
-      <div class="metric">
-        <div class="metric-label">No fill at all</div>
-        <div class="metric-value danger">${s.counts.none} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
+      <div class="verdict__cell">
+        <div class="verdict__label">No fill at all</div>
+        <div class="verdict__value bad">${s.counts.none} <span class="tiny muted">/ ${s.marketsWithBook}</span></div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Exposed notional</div>
-        <div class="metric-value danger">$${fmtCompact(s.totalUnfilledNotionalUsd)}</div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Exposed notional</div>
+        <div class="verdict__value bad">$${fmtCompact(s.totalUnfilledNotionalUsd)}</div>
       </div>
     </div>`
 
@@ -550,7 +558,7 @@ async function loadTraderState() {
 }
 
 function renderTraderState(ts) {
-  let html = `<div class="banner info" style="margin-bottom:12px">
+  let html = `<div class="banner banner--info" style="margin-bottom:12px">
     <b>Real Phoenix trader state</b> — authority ${escapeHtml(ts.authority.slice(0, 12))}…
     slot ${escapeHtml(ts.slot)}, fetched ${escapeHtml(fmtAge(Date.now() - state.snapshotAt))}
   </div>`
@@ -637,10 +645,10 @@ function renderBookMeta() {
   const stale = slotGap != null && slotGap > STALE_SLOT_GAP
 
   el.bookMeta.innerHTML = `
-    <div class="banner ${stale ? 'warning' : 'info'}" style="margin-bottom:12px">
+    <div class="banner banner--${stale ? 'warning' : 'info'}" style="margin-bottom:12px">
       <b>LIVE SNAPSHOT</b> — Phoenix public L2 order book, Solana slot
       <span class="mono">${escapeHtml(b.slot ?? '—')}</span>
-      ${stale ? `<span style="color:var(--danger)"> — slot is ${slotGap} behind market (data may be stale)</span>` : ''}
+      ${stale ? `<span style="color:var(--data-bad)"> — slot is ${slotGap} behind market (data may be stale)</span>` : ''}
       . Fetched ${escapeHtml(fmtAge(age))}.
       Top of book: bid <span class="mono">${escapeHtml(fmtPrice(topBid))}</span> / ask
       <span class="mono">${escapeHtml(fmtPrice(topAsk))}</span>${spread != null ? ` (spread <span class="mono">${spread.toFixed(4)}%</span>)` : ''}.
@@ -707,7 +715,7 @@ function runAnalysis() {
   if (!b) return
   const position = readPosition()
   if (!position.size || !position.entryPrice) {
-    el.verdictBox.innerHTML = `<div class="banner warning">Enter a position size and entry price.</div>`
+    el.verdictBox.innerHTML = `<div class="banner banner--warning">Enter a position size and entry price.</div>`
     return
   }
 
@@ -785,7 +793,7 @@ function collapseWaterfall(levels, maxSegments = 10) {
 
 function renderVerdict(r, position) {
   const coverage = position.size > 0 ? (r.executableSize / position.size) * 100 : 0
-  const riskClass = r.riskLevel === 'SAFE' ? 'safe' : r.riskLevel === 'PARTIAL' ? 'warning' : 'danger'
+  const riskClass = r.riskLevel === 'SAFE' ? 'good' : r.riskLevel === 'PARTIAL' ? 'warn' : 'bad'
   const residualNotional = r.remainingSize * (r.averageFillPrice || position.entryPrice)
   const filledNotional = r.executableSize * (r.averageFillPrice || position.entryPrice)
   const collapsed = collapseWaterfall(r.filledLevels || [])
@@ -793,71 +801,94 @@ function renderVerdict(r, position) {
   const remainder = unprotectedRemainder(r.positionSize, r.executableSize)
 
   const banner = r.riskLevel === 'SAFE'
-    ? `<div class="banner success"><b>FULL EXIT.</b> The live book can absorb this whole position inside the stop's ${escapeHtml(fmtPct(r.slippageCap))} slippage band. The stop is likely to close you out.</div>`
+    ? `<div class="banner banner--success"><b>FULL EXIT.</b> The live book can absorb this whole position inside the stop's ${escapeHtml(fmtPct(r.slippageCap))} slippage band. The stop is likely to close you out.</div>`
     : r.riskLevel === 'PARTIAL'
-      ? `<div class="banner danger"><b>PARTIAL EXIT — ${escapeHtml(fmtCompact(r.remainingSize))} contracts stay exposed.</b> ${escapeHtml(r.reason)}</div>`
-      : `<div class="banner danger"><b>NO EXIT.</b> ${escapeHtml(r.reason)}</div>`
+      ? `<div class="banner banner--danger"><b>PARTIAL EXIT — ${escapeHtml(fmtCompact(r.remainingSize))} contracts stay exposed.</b> ${escapeHtml(r.reason)}</div>`
+      : `<div class="banner banner--danger"><b>NO EXIT.</b> ${escapeHtml(r.reason)}</div>`
 
   el.verdictBox.setAttribute('data-symbol', String(r.symbol || ''))
   el.verdictBox.setAttribute('data-risk', String(r.riskLevel || ''))
   el.verdictBox.innerHTML = `
-    ${banner}    <div class="verdict">
-      <div class="metric">
-        <div class="metric-label">Coverage</div>
-        <div class="metric-value ${riskClass}">${coverage.toFixed(1)}%</div>
+    ${banner}
+    <div class="verdict-row">
+      <div class="verdict__cell">
+        <div class="verdict__label">Coverage</div>
+        <div class="verdict__value ${riskClass}">${coverage.toFixed(1)}%</div>
+        <div class="verdict__sub">of your position can exit</div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Would fill</div>
-        <div class="metric-value">${escapeHtml(fmtCompact(r.executableSize))}</div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Would fill</div>
+        <div class="verdict__value">${escapeHtml(fmtCompact(r.executableSize))}</div>
+        <div class="verdict__sub">contracts executable</div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Still exposed</div>
-        <div class="metric-value ${r.remainingSize > 0 ? 'danger' : 'safe'}">${escapeHtml(fmtCompact(r.remainingSize))}</div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Still exposed</div>
+        <div class="verdict__value ${r.remainingSize > 0 ? 'bad' : 'good'}">${escapeHtml(fmtCompact(r.remainingSize))}</div>
+        <div class="verdict__sub">$${escapeHtml(fmtCompact(residualNotional))} notional</div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Residual notional</div>
-        <div class="metric-value ${r.remainingSize > 0 ? 'danger' : 'safe'}">$${escapeHtml(fmtCompact(residualNotional))}</div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Avg fill price</div>
+        <div class="verdict__value">${escapeHtml(fmtPrice(r.averageFillPrice))}</div>
+        <div class="verdict__sub">vs trigger ${escapeHtml(fmtPrice(r.triggerPrice))}</div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Avg fill price</div>
-        <div class="metric-value">${escapeHtml(fmtPrice(r.averageFillPrice))}</div>
-      </div>
-      <div class="metric">
-        <div class="metric-label">Slippage floor</div>
-        <div class="metric-value">${escapeHtml(fmtPrice(r.slippageFloorOrCeil))}</div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Liquidation price</div>
+        <div class="verdict__value ${r.wouldLiquidateIfUnfilled ? 'bad' : ''}">${escapeHtml(fmtPrice(r.liquidationPrice))}</div>
+        <div class="verdict__sub">${
+          r.liquidationPriceSource === 'venue'
+            ? 'from your venue'
+            : 'SLEW estimate, not venue value'
+        }</div>
       </div>
     </div>
 
-    <div class="tiny muted" style="text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px">
-      Liquidity waterfall — what the book fills, and what it cannot
-    </div>
-    <div class="waterfall" data-filled-levels="${r.filledLevels.length}" data-residual="${remainder > 0}">
-      ${waterfall.map((w, i) => `
-        <div class="wf-fill" style="flex:${w.cumulativePct}" title="${escapeHtml(fmtCompact(w.size))} @ ${escapeHtml(fmtPrice(w.price))}${collapsed.collapsedCount && i === waterfall.length - 1 ? ` (${collapsed.collapsedCount} levels combined)` : ''}">
-          ${w.size > 0 ? escapeHtml(fmtCompact(w.size)) : ''}
-        </div>
-      `).join('')}
-      ${remainder > 0 ? `<div class="wf-residual" style="flex:${remainder / r.positionSize}">${escapeHtml(fmtCompact(remainder))} UNFILLED</div>` : ''}
-    </div>
-    <div class="tiny muted">
-      ${waterfall.map((w, i) => `<span style="margin-right:10px">${escapeHtml(fmtPrice(w.price))}${collapsed.collapsedCount && i === waterfall.length - 1 ? ' …' : ''}</span>`).join('')}
-      ${remainder > 0 ? '<span>← outside the slippage band</span>' : ''}
-    </div>
+    <div style="padding: 0 var(--s5) var(--s5)">
+      <div
+        style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); margin-bottom: 6px"
+      >
+        Liquidity waterfall — what the book fills, and what it cannot
+      </div>
+      <div class="waterfall" data-filled-levels="${r.filledLevels.length}" data-residual="${remainder > 0}">
+        ${waterfall.map((w, i) => `
+          <div class="wf-fill" style="flex:${w.cumulativePct}" title="${escapeHtml(fmtCompact(w.size))} @ ${escapeHtml(fmtPrice(w.price))}${collapsed.collapsedCount && i === waterfall.length - 1 ? ` (${collapsed.collapsedCount} levels combined)` : ''}">
+            ${w.size > 0 ? escapeHtml(fmtCompact(w.size)) : ''}
+          </div>
+        `).join('')}
+        ${remainder > 0 ? `<div class="wf-residual" style="flex:${remainder / r.positionSize}">${escapeHtml(fmtCompact(remainder))} UNFILLED</div>` : ''}
+      </div>
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); margin-top: 6px">
+        ${waterfall.map((w, i) => `<span style="margin-right:10px">${escapeHtml(fmtPrice(w.price))}${collapsed.collapsedCount && i === waterfall.length - 1 ? ' …' : ''}</span>`).join('')}
+        ${remainder > 0 ? '<span>← outside the slippage band</span>' : ''}
+      </div>
 
-    <div style="margin-top:14px;font-size:13px">
-      <div><span class="muted">Filled notional:</span> <span class="mono">$${escapeHtml(fmtCompact(filledNotional))}</span></div>
-      <div><span class="muted">Stop trigger:</span> <span class="mono">${escapeHtml(fmtPrice(r.triggerPrice))}</span> <span class="muted">· slippage cap</span> <span class="mono">${escapeHtml(fmtPct(r.slippageCap))}</span></div>
-      <div><span class="muted">Liquidation price:</span> <span class="mono">${escapeHtml(fmtPrice(r.liquidationPrice))}</span>
-        ${r.liquidationPriceSource === 'venue' ? '<span class="tiny muted">(from your venue)</span>' : '<span class="tiny muted">(SLEW estimate — not Phoenix\'s authoritative value)</span>'}</div>
-      <div class="muted" style="margin-top:6px">${escapeHtml(r.reason)}</div>
+      <div style="margin-top: var(--s4); font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--text-muted); line-height: 1.9">
+        <div>Filled notional <b style="color: var(--text)">$${escapeHtml(fmtCompact(filledNotional))}</b> · stop trigger <b style="color: var(--text)">${escapeHtml(fmtPrice(r.triggerPrice))}</b> · slippage cap <b style="color: var(--text)">${escapeHtml(fmtPct(r.slippageCap))}</b> · slippage limit <b style="color: var(--text)">${escapeHtml(fmtPrice(r.slippageFloorOrCeil))}</b></div>
+        <div>${escapeHtml(r.reason)}</div>
+      </div>
     </div>
+  `
+
+  // The picture must show the same numbers as the text above it.
+  depth.update({ book: state.book, analysis: r, position })
+  renderInstrumentMeta(r, position)
+}
+
+/** The small metadata block in the instrument header — live provenance. */
+function renderInstrumentMeta(r, position) {
+  if (!el.instrumentMeta) return
+  const book = state.book
+  const stamp = book?.fetchedAt ? new Date(book.fetchedAt) : null
+  el.instrumentMeta.innerHTML = `
+    <div>market <b>${escapeHtml(String(r.symbol || ''))}</b> · ${escapeHtml(r.side || '')} ${escapeHtml(fmtCompact(r.positionSize))}</div>
+    <div>book slot <b>${escapeHtml(String(book?.slot ?? '—'))}</b>${stamp ? ` · ${escapeHtml(stamp.toLocaleTimeString('en-US'))}` : ''}</div>
+    <div>slippage band <b>${escapeHtml(fmtPct(r.slippageCap))}</b> · distance to liq <b>${escapeHtml(fmtPct(r.distanceToLiqPct))}</b></div>
   `
 }
 
 function renderProposal(r, position) {
   if (!r.correctiveOrder) {
     el.proposalBox.innerHTML = `
-      <div class="banner success"><b>No corrective order needed.</b> The live book can close this position inside the stop's slippage band.</div>
+      <div class="banner banner--success"><b>No corrective order needed.</b> The live book can close this position inside the stop's slippage band.</div>
     `
     return
   }
@@ -876,30 +907,43 @@ function renderProposal(r, position) {
   )
 
   el.proposalBox.innerHTML = `
-    <div class="banner warning">
-      <b>PROPOSAL — NOT SIGNED, NOT SENT.</b> SLEW has no Phoenix trader session and never fabricates a signature.
-      Signing requires a trader session plus the Rise SDK. This is the exact order that would be submitted.
+    <div class="proposal">
+      <span class="proposal__stamp">PROPOSAL — NOT SIGNED, NOT SENT</span>
+      <p style="font-size: 13px; line-height: 1.65; color: var(--text-muted); max-width: 74ch">
+        SLEW has no Phoenix trader session and never fabricates a signature. Signing requires a
+        trader session plus the Rise SDK. This is the exact order that would be submitted to close
+        the exposure the stop could not fill.
+      </p>
     </div>
-    <div class="verdict">
-      <div class="metric">
-        <div class="metric-label">Symbol</div>
-        <div class="metric-value">${escapeHtml(o.symbol)}</div>
+
+    <div class="verdict-row" style="border: 1px solid var(--hairline); border-top: none; border-radius: 0 0 var(--radius) var(--radius)">
+      <div class="verdict__cell">
+        <div class="verdict__label">Symbol</div>
+        <div class="verdict__value">${escapeHtml(o.symbol)}</div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Side</div>
-        <div class="metric-value ${o.side === 'sell' ? 'danger' : 'warning'}">${escapeHtml(o.side.toUpperCase())}</div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Side</div>
+        <div class="verdict__value ${o.side === 'sell' ? 'bad' : 'warn'}">${escapeHtml(o.side.toUpperCase())}</div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Size (contracts)</div>
-        <div class="metric-value">${escapeHtml(fmtCompact(o.size))}</div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Size (contracts)</div>
+        <div class="verdict__value">${escapeHtml(fmtCompact(o.size))}</div>
       </div>
-      <div class="metric">
-        <div class="metric-label">Type</div>
-        <div class="metric-value">reduce_only</div>
+      <div class="verdict__cell">
+        <div class="verdict__label">Type</div>
+        <div class="verdict__value">reduce_only</div>
       </div>
     </div>
-    <div class="tiny muted" style="margin-top:10px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Order payload</div>
-    <pre class="mono" style="background:#0b0c10;border:1px solid var(--border);border-radius:6px;padding:12px;font-size:12px;overflow-x:auto">${escapeHtml(payload)}</pre>
+
+    <div
+      style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); margin: var(--s5) 0 6px"
+    >
+      Order payload
+    </div>
+    <pre
+      class="mono"
+      style="background: var(--abyss); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 14px; font-size: 12px; overflow-x: auto; color: var(--text)"
+    >${escapeHtml(payload)}</pre>
   `
 }
 

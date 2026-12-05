@@ -79,9 +79,66 @@ body {
 
 .mono,
 .metric-value,
-.num {
+.num,
+.monospace {
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.tiny {
+  font-size: 11px;
+}
+
+/* The liquidity waterfall — a single bar split into what the book fills and
+   what it cannot. It is the same fact as the red region on the canvas,
+   stated as a quantity. */
+.waterfall {
+  display: flex;
+  height: 30px;
+  border: 1px solid var(--hairline-hi);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+}
+
+.wf-fill {
+  background: rgba(55, 226, 208, 0.62);
+  color: #041018;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.wf-residual {
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(255, 77, 94, 0.42),
+    rgba(255, 77, 94, 0.42) 5px,
+    rgba(255, 77, 94, 0.18) 5px,
+    rgba(255, 77, 94, 0.18) 10px
+  );
+  color: #ffd7db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.empty-state {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  color: var(--text-faint);
+  padding: var(--s5) 0;
 }
 
 #app {
@@ -345,7 +402,7 @@ main {
 
 /* --- the verdict row ------------------------------------------------------ */
 
-.verdict {
+.verdict-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
   border-top: 1px solid var(--hairline);
