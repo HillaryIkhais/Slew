@@ -57,6 +57,9 @@ const state = {
   refreshTimer: null,
   traderState: null,
   authorityPubkey: '',
+  // When set, the position size is derived from this notional at the live
+  // mark price (see PRESETS). Null means the trader's own size is used.
+  targetNotional: null,
 }
 
 const el = {
@@ -422,31 +425,54 @@ async function ensureSymbol(symbol, timeoutMs = 12000) {
  * Prices are anchored to the LIVE mark price once the market is fetched, so
  * the scenario stays coherent even if the market has moved since authoring.
  */
+/**
+ * Preset scenarios.
+ *
+ * The size is expressed as NOTIONAL, not as a contract count, because that
+ * is how a trader thinks about it and because a fixed contract count means
+ * a completely different position every time the price moves. The contract
+ * count is derived from the live mark price when the book is loaded.
+ *
+ * The slippage cap is 1%, which is a realistic stop. Phoenix's own default
+ * is 10%, and the difference between the two is the whole point: the same
+ * market, the same position, a different band, a completely different
+ * answer about how much of you is still exposed.
+ */
+const PRESETS = {
+  deep: {
+    label: 'Deep market',
+    symbols: ['BTC', 'ETH', 'SOL'],
+    notional: 50000,
+    slippageCap: 1,
+    collateral: 10000,
+  },
+  thin: {
+    label: 'Thin market',
+    symbols: ['METADAO', 'ORE', 'ANSEM', 'STONK', 'SKR'],
+    notional: 50000,
+    slippageCap: 1,
+    collateral: 10000,
+  },
+}
+
 async function applyPreset(kind, load = true) {
   state.autoPrice = true
-  const symbol = kind === 'deep' ? 'BTC' : 'SOL'
+  const preset = PRESETS[kind]
+  if (!preset) return
+
+  // Pick the first symbol that is actually listed and active right now.
+  const available = new Set(state.markets.filter((m) => m.status === 'active').map((m) => m.symbol))
+  const symbol = preset.symbols.find((s) => available.has(s)) || preset.symbols[0]
   await ensureSymbol(symbol)
 
-  if (kind === 'deep') {
-    // BTC has a deep book — a modest stop should fill completely (SAFE).
-    setField(el.side, 'long')
-    setField(el.size, '5')
-    setField(el.entryPrice, '')
-    setField(el.triggerPrice, '')
-    setField(el.slippageCap, '10')
-    setField(el.collateral, '10000')
-    setField(el.venueLiq, '')
-  } else {
-    // SOL's top-of-book is thin relative to a large position — a big stop
-    // can only partially fill inside the slippage band (PARTIAL / CRITICAL).
-    setField(el.side, 'long')
-    setField(el.size, '2000')
-    setField(el.entryPrice, '')
-    setField(el.triggerPrice, '')
-    setField(el.slippageCap, '10')
-    setField(el.collateral, '20000')
-    setField(el.venueLiq, '')
-  }
+  setField(el.side, 'long')
+  setField(el.slippageCap, String(preset.slippageCap))
+  setField(el.collateral, String(preset.collateral))
+  setField(el.venueLiq, '')
+  setField(el.entryPrice, '')
+  setField(el.triggerPrice, '')
+  state.targetNotional = preset.notional
+
   if (load) await loadLiveBook()
 }
 
@@ -503,10 +529,13 @@ async function loadLiveBook() {
     state.snapshotSlot = book.slot
 
     // Anchor entry/trigger prices to the live mark price (or book mid).
-    if (market && market.markPrice) {
-      anchorPricesToMark(market.markPrice)
-    } else if (book.mid) {
-      anchorPricesToMark(book.mid)
+    const mark = market && market.markPrice ? market.markPrice : book.mid
+    if (mark) anchorPricesToMark(mark)
+
+    // A preset sizes the position by notional; convert it to contracts at
+    // the live price so the scenario means the same thing on every market.
+    if (state.targetNotional && mark) {
+      setField(el.size, String(Number((state.targetNotional / mark).toFixed(6))))
     }
 
     renderBookMeta()

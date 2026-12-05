@@ -33,17 +33,23 @@ function easeOutCubic(t) {
 }
 
 /**
- * Build the staircase for a side of the book.
+ * Build the staircase for a side of the book, stopping at the slippage band.
+ *
+ * Only levels INSIDE the band are walked: those are the only ones a stop
+ * order can actually reach. The book may continue below (for a long) but
+ * that liquidity is unreachable at the price the stop will accept.
  *
  * @param {{bids: Array, asks: Array}} book
  * @param {'long'|'short'} side
  * @param {number} maxSize — the position size we are trying to exit
+ * @param {number} boundary — the worst price the stop will accept
  * @returns {{steps: Array<{price:number, fromQty:number, toQty:number}>,
- *            executableQty: number,
- *            executableNotional: number,
- *            touched: number[]}}
+ *            executedQty: number,
+ *            executedNotional: number,
+ *            sizeBelowBand: number,
+ *            sizeBelowBandUsd: number}}
  */
-export function buildExitLadder(book, side, maxSize) {
+export function buildExitLadder(book, side, maxSize, boundary) {
   const isLong = side === 'long'
   // A long stop sells into bids; a short stop buys into asks.
   const raw = isLong ? book?.bids || [] : book?.asks || []
@@ -52,27 +58,41 @@ export function buildExitLadder(book, side, maxSize) {
     .sort((a, b) => (isLong ? b.price - a.price : a.price - b.price))
     .filter((l) => Number.isFinite(l.price) && Number.isFinite(l.size) && l.size > 0)
 
+  const inBand = (p) => (isLong ? p >= boundary : p <= boundary)
+
   const steps = []
   let qty = 0
   let notional = 0
-  const touched = []
+  let sizeBelowBand = 0
 
   for (const level of levels) {
-    if (qty >= maxSize) break
+    if (!inBand(level.price)) {
+      sizeBelowBand += level.size
+      continue
+    }
+    if (qty >= maxSize) continue
     const take = Math.min(level.size, maxSize - qty)
     if (take <= 0) continue
     const fromQty = qty
     qty += take
     notional += take * level.price
     steps.push({ price: level.price, fromQty, toQty: qty })
-    touched.push(level.price)
   }
+
+  // How much liquidity exists below the band — the part the stop cannot use.
+  const belowPrice =
+    levels.filter((l) => !inBand(l.price)).reduce((n, l) => n + l.size, 0) > 0
+      ? isLong
+        ? Math.min(...levels.filter((l) => !inBand(l.price)).map((l) => l.price))
+        : Math.max(...levels.filter((l) => !inBand(l.price)).map((l) => l.price))
+      : boundary
 
   return {
     steps,
     executedQty: qty,
     executedNotional: notional,
-    touched,
+    sizeBelowBand,
+    sizeBelowBandUsd: sizeBelowBand * belowPrice,
   }
 }
 
@@ -131,24 +151,32 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
     const isLong = side === 'long'
     const boundary = isLong ? trigger * (1 - cap) : trigger * (1 + cap)
 
-    const ladder = buildExitLadder(book, side, size)
+    const ladder = buildExitLadder(book, side, size, boundary)
 
     // Executable boundary comes from the engine, not from our own re-walk —
     // the canvas must agree with the verdict it sits under.
     const executable = Number(analysis.executableSize) || 0
     const exposed = Math.max(0, size - executable)
 
-    // Price domain: the boundary, the trigger, and anything we touched.
-    const prices = [boundary, trigger, ...ladder.touched].filter(
+    // Price domain. This is the bug that made an earlier version of this
+    // chart a void: including every level in the book stretched the axis
+    // down to the thinnest tail, and all the liquidity that actually
+    // mattered was crushed into the top few pixels.
+    //
+    // The domain is the SLIPPAGE BAND plus the levels inside it. Nothing
+    // else. The part of the book below the band is reported as a number
+    // instead, because it is unreachable at any price the stop will take.
+    const bandPrices = ladder.steps.map((s) => s.price)
+    const candidates = [boundary, trigger, ...bandPrices].filter(
       (p) => Number.isFinite(p) && p > 0
     )
-    let pMin = Math.min(...prices)
-    let pMax = Math.max(...prices)
+    let pMin = Math.min(...candidates)
+    let pMax = Math.max(...candidates)
     if (pMin === pMax) {
       pMin *= 0.995
       pMax *= 1.005
     }
-    const pad = (pMax - pMin) * 0.16
+    const pad = (pMax - pMin) * 0.18
     pMin -= pad
     pMax += pad
 
@@ -167,6 +195,7 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
       symbol: analysis.symbol,
       averageFillPrice: analysis.averageFillPrice,
       slippageCap: cap,
+      sizeBelowBandUsd: ladder.sizeBelowBandUsd,
     }
   }
 
@@ -194,12 +223,12 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
       shoal: cssVar(canvas, '--surface', '#0E2029'),
     }
 
-    // Padding: room on the left for price labels, at the bottom for the
-    // quantity axis, at the right for the exposure callout.
-    const padL = 62
-    const padR = 22
-    const padT = 18
-    const padB = 42
+    // Padding. The top strip is reserved for the two numbers that matter
+    // and the bottom strip for the axis, so nothing ever overlaps the plot.
+    const padL = 64
+    const padR = 24
+    const padT = 48
+    const padB = 62
     const plotW = Math.max(40, w - padL - padR)
     const plotH = Math.max(40, h - padT - padB)
 
@@ -257,7 +286,9 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
       ctx.beginPath()
       ctx.rect(padL, padT, Math.max(0, xOf(Math.min(executable, model.size)) - padL), plotH)
       ctx.clip()
-      ctx.fillStyle = hexToRgba(col.phosphor, 0.20)
+      // The executable liquidity is a SOLID MASS under the staircase — the
+      // reader should see the amount, not just a curve.
+      ctx.fillStyle = hexToRgba(col.phosphor, 0.26)
       ctx.fill(bandPath)
       ctx.restore()
 
@@ -268,7 +299,7 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
         ctx.beginPath()
         ctx.rect(xStart, padT, padL + plotW - xStart, plotH)
         ctx.clip()
-        ctx.fillStyle = hexToRgba(col.alarm, 0.16)
+        ctx.fillStyle = hexToRgba(col.alarm, 0.13)
         ctx.fillRect(xStart, padT, padL + plotW - xStart, plotH)
         drawHatch(ctx, xStart, padT, padL + plotW - xStart, plotH, col.alarm)
         ctx.restore()
@@ -277,7 +308,7 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
       // The ladder line itself.
       ctx.save()
       ctx.strokeStyle = col.phosphor
-      ctx.lineWidth = 1.75
+      ctx.lineWidth = 2
       ctx.lineJoin = 'round'
       ctx.stroke(path)
       ctx.restore()
@@ -324,7 +355,8 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
     }
     ctx.restore()
 
-    // Axis captions.
+    // Axis captions. The tick row and the caption get their own lines so
+    // they never read as one crowded row.
     ctx.save()
     ctx.fillStyle = col.muted
     ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace'
@@ -332,7 +364,7 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
     ctx.textBaseline = 'top'
     ctx.fillText('PRICE', 6, padT - 12)
     ctx.textAlign = 'center'
-    ctx.fillText('QUANTITY OF YOUR POSITION YOU CAN SELL', padL + plotW / 2, padT + plotH + 24)
+    ctx.fillText('QUANTITY OF YOUR POSITION YOU CAN SELL', padL + plotW / 2, padT + plotH + 28)
     ctx.restore()
 
     // ---- markers -------------------------------------------------------
@@ -360,13 +392,14 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
     ctx.restore()
 
     // ---- boundary labels ----------------------------------------------
+    // Both are right-aligned: the ladder always grows from the left, so
+    // the right side of the plot is the quiet side.
     ctx.save()
     ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace'
     ctx.textBaseline = 'bottom'
-    ctx.textAlign = 'left'
-    ctx.fillStyle = col.amber
-    ctx.fillText(`TRIGGER ${formatPrice(model.trigger)}`, padL + 6, yTrigger - 3)
     ctx.textAlign = 'right'
+    ctx.fillStyle = col.amber
+    ctx.fillText(`TRIGGER ${formatPrice(model.trigger)}`, padL + plotW - 6, yTrigger - 3)
     ctx.fillText(
       `SLIPPAGE LIMIT ${formatPrice(model.boundary)}`,
       padL + plotW - 6,
@@ -401,77 +434,109 @@ export function createDepthCanvas(canvas, { animate = true } = {}) {
       }
     )
 
-    // Corner readout: the symbol and what side we are exiting.
+    // Bottom strip: which market this is, and how much liquidity sits
+    // below the stop's reach.
     ctx.save()
     ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace'
     ctx.fillStyle = col.bone
     ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
-    ctx.fillText(`${model.symbol || ''} · ${model.isLong ? 'LONG' : 'SHORT'} EXIT`, 6, 4)
+    ctx.textBaseline = 'bottom'
+    ctx.fillText(`${model.symbol || ''} · ${model.isLong ? 'LONG' : 'SHORT'} EXIT`, 6, h - 8)
+    if (model.sizeBelowBandUsd > 0) {
+      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace'
+      ctx.fillStyle = col.muted
+      ctx.textAlign = 'right'
+      ctx.fillText(
+        `$${Math.round(model.sizeBelowBandUsd).toLocaleString('en-US')} more sits below your slippage limit`,
+        w - 6,
+        h - 8
+      )
+    }
     ctx.restore()
   }
 
   /**
    * The two numbers that matter, written on the canvas itself so they can
-   * never be separated from the picture they describe.
+   * never be separated from the picture they describe. They live in the
+   * reserved strip above the plot.
    */
   function drawCallout(ctx, geo, col, m) {
     const { padL, padR } = geo
-    const font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace'
-    const small = '10px ui-monospace, SFMono-Regular, Menlo, monospace'
+    const font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace'
+    const small = '11px ui-monospace, SFMono-Regular, Menlo, monospace'
 
     ctx.save()
     ctx.textBaseline = 'top'
 
-    // Executable side (left of the marker).
-    const goodText = `EXECUTABLE ${fmtQty(m.executable)}`
+    // Executable side (left).
     ctx.font = font
     ctx.fillStyle = col.good
     ctx.textAlign = 'left'
-    ctx.fillText(goodText, padL + 8, 8)
+    ctx.fillText(`EXECUTABLE ${fmtQty(m.executable)}`, padL, 8)
 
     ctx.font = small
     ctx.fillStyle = col.muted
-    ctx.fillText(`${(m.coverage * 100).toFixed(1)}% of position`, padL + 8, 24)
+    ctx.fillText(`${(m.coverage * 100).toFixed(1)}% of the position can exit`, padL, 27)
 
-    // Exposed side (right of the marker) — only if there is any.
+    // Exposed side (right) — only if there is any.
     if (m.exposed > 0.0000001) {
       const pct = (m.exposed / m.size) * 100
       ctx.font = font
       ctx.fillStyle = col.bad
       ctx.textAlign = 'right'
-      ctx.fillText(
-        `STILL EXPOSED ${fmtQty(m.exposed)}`,
-        padL + geo.w - padR - 8,
-        8
-      )
+      ctx.fillText(`STILL EXPOSED ${fmtQty(m.exposed)}`, padL + geo.w - padR, 8)
       ctx.font = small
-      ctx.fillText(`${pct.toFixed(1)}% has no book under it`, padL + geo.w - padR - 8, 24)
+      ctx.fillStyle = col.muted
+      ctx.textAlign = 'right'
+      ctx.fillText(`${pct.toFixed(1)}% has no book under it`, padL + geo.w - padR, 27)
     } else {
       ctx.font = font
       ctx.fillStyle = col.good
       ctx.textAlign = 'right'
-      ctx.fillText('FULLY COVERED', padL + geo.w - padR - 8, 8)
+      ctx.fillText('FULLY COVERED', padL + geo.w - padR, 8)
+      ctx.font = small
+      ctx.fillStyle = col.muted
+      ctx.textAlign = 'right'
+      ctx.fillText('the whole position can exit inside the band', padL + geo.w - padR, 27)
     }
 
     ctx.restore()
   }
 
   function drawEmpty(w, h) {
+    const col = {
+      muted: cssVar(canvas, '--text-muted', '#7E8A92'),
+      good: cssVar(canvas, '--data-good', '#37E2D0'),
+    }
     ctx.save()
-    ctx.fillStyle = cssVar(canvas, '--text-muted', '#7E8A92')
-    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('Load a live order book to see the exit-depth profile', w / 2, h / 2)
+
+    // An empty instrument should point at the action, not apologise.
+    ctx.font = '600 14px ui-monospace, SFMono-Regular, Menlo, monospace'
+    ctx.fillStyle = col.good
+    ctx.fillText('NO BOOK LOADED', w / 2, h / 2 - 26)
+
+    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace'
+    ctx.fillStyle = col.muted
+    ctx.fillText(
+      'Choose a market and press "Load live book" — the exit-depth profile appears here.',
+      w / 2,
+      h / 2 + 2
+    )
+    ctx.fillText(
+      'SLEW reads the live Phoenix book. It never draws a book from memory.',
+      w / 2,
+      h / 2 + 22
+    )
     ctx.restore()
   }
 
   function drawHatch(ctx, x, y, w, h, color) {
     ctx.save()
-    ctx.strokeStyle = hexToRgba(color, 0.5)
+    ctx.strokeStyle = hexToRgba(color, 0.42)
     ctx.lineWidth = 1
-    const gap = 9
+    const gap = 13
     for (let i = -h; i < w + h; i += gap) {
       ctx.beginPath()
       ctx.moveTo(x + i, y + h)
