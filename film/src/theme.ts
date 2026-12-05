@@ -1,41 +1,30 @@
-// theme.ts - brand tokens: colors, fonts, canvas size.
+// theme.ts - SLEW's Bathymetric tokens.
 //
-// Every value in `colors` and `fonts` is a PLACEHOLDER. Replace them with the
-// product's real brand before the first render. Components read these tokens
-// and never hard-code a hex value, so the whole film re-skins from this file.
-// If you change a font family here, change the matching loadFont() in Root.tsx.
+// The film's palette IS the product's palette. A bathymetric instrument is
+// dark water, a phosphor readout, one amber trigger line and one alarm
+// colour. There is no accent-everywhere and no purple: the accent is the
+// data, and the data is either executable or it is not.
 
 export const colors = {
-  accent: "#4F46E5", // primary brand color: buttons, cursor, highlights
-  accentSoft: "rgba(79, 70, 229, 0.2)", // translucent accent for ambient shapes
-  onAccent: "#FFFFFF", // text and icons sitting on the accent color
-  background: "#F7F7F5", // default scene background
-  surface: "#FFFFFF", // cards and panels
-  ink: "#111827", // headings and dark blocks
-  inkSoft: "#374151", // second stop of dark gradients
-  inkMuted: "#6B7280", // body copy and labels
-  border: "rgba(17, 24, 39, 0.08)",
-  shadowTint: "rgba(79, 70, 229, 0.25)", // colored offset shadow under cards and the cursor
+  abyss: "#050D14", // the ground: deep water
+  shoal: "#0E2029", // a panel lifted off the ground
+  shoalHi: "#16323E", // a panel lit from above
+  phosphor: "#37E2D0", // executable liquidity
+  amber: "#FFB000", // the trigger and the slippage limit
+  alarm: "#FF4D5E", // exposure: liquidity that does not exist
+  bone: "#E6E1D4", // type
+  boneDim: "rgba(230, 225, 212, 0.58)",
+  boneFaint: "rgba(230, 225, 212, 0.30)",
+  rule: "rgba(230, 225, 212, 0.13)",
+  ruleHi: "rgba(230, 225, 212, 0.28)",
 } as const;
 
 export const fonts = {
-  display: "Plus Jakarta Sans, system-ui, sans-serif",
-  editorial: "Roboto Slab, Georgia, serif",
-  ui: "Inter, system-ui, sans-serif",
-  mono: "ui-monospace, SFMono-Regular, Menlo, monospace",
+  display: "Space Grotesk, system-ui, sans-serif",
+  mono: "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace",
 } as const;
 
-// 16:9 master, and the 9:16 size used by the optional vertical master.
 export const canvas = { width: 1920, height: 1080 } as const;
-export const canvasVertical = { width: 1080, height: 1920 } as const;
 
-/** Blend two #rrggbb colors; t = 0 gives a, t = 1 gives b. For scene-background shifts without a cut. */
-export const blendHex = (a: string, b: string, t: number): string => {
-  const channels = (hex: string) =>
-    [hex.slice(1, 3), hex.slice(3, 5), hex.slice(5, 7)].map((h) => parseInt(h, 16));
-  const [ar, ag, ab] = channels(a);
-  const [br, bg, bb] = channels(b);
-  return `#${[ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t]
-    .map((n) => Math.round(n).toString(16).padStart(2, "0"))
-    .join("")}`;
-};
+/** A hairline rule, the film's only divider. */
+export const rule = (opacity = 1): string => colors.rule.replace("0.13", `${0.13 * opacity}`);

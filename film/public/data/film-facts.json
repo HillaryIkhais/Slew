@@ -1,0 +1,123 @@
+{
+  "notionalUsd": 50000,
+  "slippageCap": 0.01,
+  "capturedAt": "2026-12-05T22:35:59.718Z",
+  "markets": {
+    "METADAO": {
+      "slot": 477944156,
+      "mark": 1.8164,
+      "size": 27526.97643690817,
+      "boundary": 1.78025364,
+      "trigger": 1.798236,
+      "steps": [
+        {
+          "price": 1.8164,
+          "fromQty": 0,
+          "toQty": 5.5
+        },
+        {
+          "price": 1.809,
+          "fromQty": 5.5,
+          "toQty": 142.9
+        },
+        {
+          "price": 1.8007,
+          "fromQty": 142.9,
+          "toQty": 527.7
+        },
+        {
+          "price": 1.7915,
+          "fromQty": 527.7,
+          "toQty": 1517.2
+        }
+      ],
+      "executable": 1517.2,
+      "exposed": 26009.77643690817,
+      "coverage": 0.0551168416,
+      "averageFillPrice": 1.795508443184814,
+      "depthUsdInBand": 2724.14541,
+      "sizeBelowBand": 12426.099999999993,
+      "levelsInBand": 4,
+      "levelsTotal": 81
+    },
+    "BTC": {
+      "slot": 477944158,
+      "mark": 43632,
+      "size": 1.145947928126146,
+      "boundary": 42763.7232,
+      "trigger": 43195.68,
+      "steps": [
+        {
+          "price": 43632,
+          "fromQty": 0,
+          "toQty": 0.1414
+        },
+        {
+          "price": 43626,
+          "fromQty": 0.1414,
+          "toQty": 0.6838
+        },
+        {
+          "price": 43621,
+          "fromQty": 0.6838,
+          "toQty": 1.145947928126146
+        }
+      ],
+      "executable": 1.145947928126146,
+      "exposed": 0,
+      "coverage": 1,
+      "averageFillPrice": 43624.723903936,
+      "depthUsdInBand": 3576455.2996,
+      "sizeBelowBand": 4.8843,
+      "levelsInBand": 3,
+      "levelsTotal": 160
+    },
+    "ORE": {
+      "slot": 477944159,
+      "mark": 64.44,
+      "size": 775.9155803848541,
+      "boundary": 63.157644,
+      "trigger": 63.7956,
+      "steps": [
+        {
+          "price": 64.44,
+          "fromQty": 0,
+          "toQty": 0.156
+        },
+        {
+          "price": 64.24,
+          "fromQty": 0.156,
+          "toQty": 4.832
+        },
+        {
+          "price": 64.03,
+          "fromQty": 4.832,
+          "toQty": 17.302
+        },
+        {
+          "price": 63.73,
+          "fromQty": 17.302,
+          "toQty": 48.477000000000004
+        },
+        {
+          "price": 63.53,
+          "fromQty": 48.477000000000004,
+          "toQty": 95.239
+        },
+        {
+          "price": 63.23,
+          "fromQty": 95.239,
+          "toQty": 157.589
+        }
+      ],
+      "executable": 157.589,
+      "exposed": 618.3265803848542,
+      "coverage": 0.20310070319999998,
+      "averageFillPrice": 63.51240308650984,
+      "depthUsdInBand": 10008.85609,
+      "sizeBelowBand": 249.38699999999974,
+      "levelsInBand": 6,
+      "levelsTotal": 33
+    }
+  }
+}
