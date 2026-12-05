@@ -1,119 +1,50 @@
-# SLEW — Phoenix stop-loss exitability guard
+# SLEW — your stop-loss can trigger without closing your position
 
-**Hackathon:** Solana / Phoenix — $50,000 main prize pool ($9,900 first place)
-**Build window closes:** December 8, 10:00pm WAT
-**Status:** Build first (per hackathon register rank #1)
-**Ranked:** #1 over AFTERSHOCK (stronger reuse, moderate execution difficulty, Phoenix-native)
+You set a stop-loss on Phoenix expecting it to close your position when the trigger price is hit. It does not always work that way.
 
-## The problem
+Phoenix submits stop-losses as market orders with a slippage cap (default 10%). When the order book lacks enough liquidity inside that band, only part of your position fills — or none of it. The rest stays exposed to liquidation while you believe you are protected.
 
-Phoenix's own documentation warns that a stop-loss submits a market order with a slippage limit (10% by default). **The trigger price is not a guaranteed execution price.** The order can fill differently, partially, or fail to fill entirely — leaving the trader exposed to liquidation even though their stop "triggered."
+## What is happening today
 
-## The core question SLEW answers
+A trader holds a leveraged perpetual position and attaches a stop-loss at 5% below entry. The stop triggers. The order book has thinned since the position was opened. The market order slips past the slippage floor and only part of the size executes. The trader walks away thinking they are out; they are still holding a fraction of the position, now closer to liquidation than before.
 
-**"If my stop-loss triggers right now, will I actually get out before liquidation?"**
+## Who experiences this
 
-Not by comparing two prices. By evaluating execution conditions against the live order book.
+Active Phoenix perpetuals traders — anyone holding leveraged positions who relies on stop-losses to manage downside risk. Not institutions with execution desks; individual traders watching a screen and trusting a trigger price.
 
-## What SLEW does
+## What it costs them
 
-1. **Connects** to a Phoenix trader account — reads positions, collateral, margin, open orders, and stop-loss conditions.
-2. **Reads the live order book** — bids and asks with available liquidity at each price level.
-3. **Simulates the stop's executable quantity** against the actual order book, accounting for its slippage cap (default 10%).
-4. **Shows the trader** how much of the position would remain exposed after the stop executes, including distance to liquidation.
-5. **Builds a reduce-only corrective order** for the unsafe remainder. The trader reviews and signs it.
-6. **Reconciles actual fills** and produces a transaction-backed proof record of the exposure removed.
-7. **Investigates previous stop executions** against liquidation events — Phoenix exposes structured stop-order, execution, trade, and liquidation events for evidence-backed history.
+An unfilled or partially filled stop turns an expected, controlled exit into a much larger loss. The trader discovers the gap between "triggered" and "executed" only after the damage is done. Reviewing order books manually before every stop is set is impractical, especially across multiple positions and fast-moving markets.
 
-## Non-negotiable proof (per the register)
+## What SLEW changes
 
-- One real Phoenix account
-- One signed reduce-only (corrective) transaction
-- One recorded exitability simulation + fill reconciliation
+SLEW calculates how much of a position can actually exit through the live Phoenix order book under the stop's execution constraints. It walks the real bids (for a long stop) or asks (for a short stop), applies the slippage cap, and shows exactly how much would fill and how much would remain exposed — before the stop is ever needed.
 
-A read-only liquidation calculator is not enough — the product must demonstrate signed execution and fill verification.
+The mechanism is one number: coverage. Executable size divided by position size. 100% means the stop can close the whole position inside the slippage band. Anything less means part of the position stays exposed to liquidation even if the stop triggers.
 
-## Why this competitive position
+## Why Phoenix and Solana
 
-| Competitor | What it does | Where SLEW differs |
-|------------|--------------|----------------------|
-| [Tetherline](https://github.com/Kaikidus717/Tetherline) | On-chain risk enforcement for AI agents executing Phoenix orders | SLEW protects human traders' existing positions and tests whether their exits are actually executable |
-| [AEGIS](https://github.com/xDi8blox/aegis-terminal) | Hedges perps with prediction-market positions | SLEW addresses failed execution, not another price-outcome hedge |
-| [StrikePulse](https://github.com/HasanAsgap/strikepulse) | Rolling price-strike markets with Pyth resolution | SLEW works with actual position and order execution state |
-| [PerpMetric](https://perpmetric.xyz/) | Weekend gap monitoring on Hyperliquid | SLEW is an actionable Phoenix exitability product, not another gap monitor |
+Phoenix is the trading venue and the source of execution liquidity. Its order book — not an external price feed — determines whether a stop can be filled. Solana provides the account state and transaction layer for the real position and any corrective order that follows. Removing either one changes nothing about the product; the order book and the onchain account are the solution, not decoration.
 
-Tetherline is serious (14 LiteSVM tests, 30 TypeScript tests) but reports no live trading on devnet and its hosted UI is still planned. The differentiation has to be **execution evidence** — signed corrective orders with reconciled fills.
+## How the user experiences it
 
-## Project structure
+1. Open SLEW and pick a Phoenix market (live market data loads from Phoenix's public API — no wallet required).
+2. Enter your position: side, size, entry price, stop trigger, slippage cap.
+3. SLEW reads the live order book and shows the coverage percentage, the executable quantity, the residual exposure, and the average fill price.
+4. If coverage is below 100%, SLEW builds a reduce-only corrective order for the unsafe remainder. You review it — SLEW never signs or submits anything on your behalf.
+5. Watch the coverage trend as the book changes. A stop that was safe when configured can deteriorate to partial or critical while you hold the position.
 
-```
-slew/
-├── package.json          # Vite + @solana/web3.js
-├── vite.config.js
-├── index.html
-├── src/
-│   ├── main.js           # App orchestration + UI
-│   ├── style.css
-│   ├── margin.js         # Liquidation price, PnL, margin, distance-to-liq (tested)
-│   ├── orderbook.js      # Order book liquidity simulation, slippage-capped exit modeling (tested)
-│   ├── exitability.js    # Stop-loss exitability analysis + corrective reduce-only orders (tested)
-│   ├── phoenix-client.js # Phoenix API adapter: mock + live skeleton (account, order book, stops, liquidations)
-│   ├── order.js          # Reduce-only order builder + validation + Rise SDK skeleton
-│   └── reconcile.js      # Fill reconciliation + price-transition recording + proof record (tested)
-└── tests/
-    ├── margin.test.js
-    ├── orderbook.test.js
-    ├── exitability.test.js
-    └── reconcile.test.js
-```
+## What you can verify
 
-## Getting started
+Every snapshot carries its Solana slot and source URL, pulled directly from `https://perp-api.phoenix.trade/v1/view/orderbook/{symbol}`. The coverage calculation is reproducible: walk the bids, apply the slippage floor, sum executable size. The corrective order payload is shown in full before any signature. SLEW does not fabricate fills, signatures, or transaction hashes.
+
+## How to use it
+
+Run locally:
 
 ```bash
-cd /Users/ikhaisoshuare/Downloads/HOBBY/slew
 npm install
 npm run dev
 ```
 
-Open http://localhost:5174. Default mode is **mock** (deterministic fixtures, no mainnet).
-
-```bash
-npm test        # 5 test files, all passing
-npm run build   # Production build succeeds
-npm run preview # Preview production build
-```
-
-## Live mainnet wiring (before submitting)
-
-To sign real corrective reduce-only orders on Phoenix mainnet:
-
-1. Obtain Phoenix API credentials (API key / secret).
-2. Wire `PhoenixLiveClient` in `src/phoenix-client.js` to Phoenix's authenticated REST endpoints (account state, order book, stop orders, liquidation events).
-3. Integrate the Rise SDK (`@phoenix/rise-sdk`) for order building and margin calculation in `src/order.js`.
-4. Sign and submit reduce-only orders via the trader's wallet.
-5. Switch `createPhoenixClient({ live: true })` with credentials.
-
-Until credentials exist, the live client throws on every call — SLEW never silently sends fake orders to mainnet.
-
-## Test results
-
-```
-✓ tests/margin.test.js      — liquidation price, PnL, notional, margin, distance-to-liq, reduction-to-safety
-✓ tests/orderbook.test.js   — slippage-capped market sell/buy simulation, full/partial/no-fill stops
-✓ tests/exitability.test.js — SAFE/PARTIAL/CRITICAL classification, corrective order generation, account rollup
-✓ tests/reconcile.test.js   — price transition recording, fill reconciliation, exposure difference, proof record
-```
-
-All 5 test files pass (0 failures).
-
-## Key constraints from the register
-
-- **SPUR / ALIBI / VERITY** — Celo entries predating the Nov 20 build start are not eligible. SLEW is a fresh Solana/Phoenix build, so this doesn't apply.
-- **WAIVE** — Netlify's Dec 1 new-app rule doesn't apply; SLEW is new for this hackathon.
-- **MORPH** — Base stock finance has established competitors (Coinbase tokenized stocks, Aave Equities Hub). SLEW attacks a different, Phoenix-specific execution failure, not a crowded stock-backed-loan dashboard.
-- **RUSE / PATCHPAY** — Binance Agent ID requires 30 distinct Agent ID addresses. SLEW doesn't depend on Binance distribution.
-- **HUBPASS** — Conditional on Warri Tech Hub participation; not being pursued in parallel with SLEW.
-
-## Decision
-
-Per the hackathon register, SLEW (exitability guard) is rank #1: build first. Its main risk is getting a real eligible Phoenix trader to demonstrate the account-specific workflow and signed transaction — not the product concept. The stop-loss execution-failure framing is the stronger wedge; the original weekend-gap framing is too easy to imitate and should not be claimed as a winning advantage.
+Open http://localhost:5174. Select a market, enter your position and stop, and load the live book. No wallet connection is required to read the market data and see the exitability verdict.
