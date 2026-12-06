@@ -34,7 +34,7 @@ import { simulateMarketSell } from './orderbook.js'
  * @property {number} executableSize    — units the stop would actually fill
  * @property {number} fillRatio         — executableSize / positionSize
  * @property {number} unfilledNotionalUsd
- * @property {string} verdict           — 'FULL' | 'PARTIAL' | 'NONE'
+ * @property {string} verdict           — 'FULL' | 'NONE'
  * @property {number} depthUsd1pct      — bid depth inside 1% of mid
  * @property {number} depthUsd10pct     — bid depth inside 10% of mid
  * @property {number} levels            — bid levels available
@@ -174,9 +174,7 @@ async function auditOne(client, market, notionalUsd, slippageCap) {
     const fillRatio = positionSize > 0 ? sim.executableSize / positionSize : 0
     const unfilledNotional = sim.remainingSize * markPrice
 
-    let verdict = 'FULL'
-    if (sim.executableSize <= 0) verdict = 'NONE'
-    else if (!sim.fullyFilled) verdict = 'PARTIAL'
+    let verdict = sim.fullyFilled ? 'FULL' : 'NONE'
 
     return {
       symbol,

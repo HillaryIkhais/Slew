@@ -16,9 +16,9 @@ const result = {
   positionSize: 1000,
   triggerPrice: 90.00,
   slippageCap: 0.10,
-  executableSize: 600,
-  remainingSize: 400,
-  averageFillPrice: 89.50,
+  executableSize: 0,
+  remainingSize: 1000,
+  averageFillPrice: null,
   slippageFloorOrCeil: 81.00,
   fullyFilled: false,
   liquidationPrice: 85.00,
@@ -26,15 +26,12 @@ const result = {
   correctiveOrder: {
     symbol: 'ANT-PERP',
     side: 'sell',
-    size: 400,
+    size: 1000,
     type: 'reduce_only',
   },
-  riskLevel: 'PARTIAL',
-  reason: 'Stop-loss would partially fill (600 / 1000). 400 remains exposed.',
-  filledLevels: [
-    { price: 91.00, size: 300 },
-    { price: 90.90, size: 300 },
-  ],
+  riskLevel: 'CRITICAL',
+  reason: 'Stop-loss unlikely to fill within slippage band. Position remains fully exposed to liquidation.',
+  filledLevels: [],
 }
 
 const marginState = {

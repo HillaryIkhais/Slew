@@ -16,7 +16,7 @@
  * @typedef {Object} ExitabilityReport
  * @property {string} symbol
  * @property {string} side — 'long' | 'short'
- * @property {string} coverage — 'SAFE' | 'PARTIAL' | 'CRITICAL'
+ * @property {string} coverage — 'SAFE' | 'CRITICAL'
  * @property {number} positionSize — total position size
  * @property {number} executableSize — how much the stop would fill
  * @property {number} residualSize — how much remains exposed
@@ -82,13 +82,12 @@ export function generateExitabilityReport(result, position, marginState) {
 
 /**
  * Determine the coverage color/class for UI rendering.
- * @param {string} coverage — 'SAFE' | 'PARTIAL' | 'CRITICAL'
+ * @param {string} coverage — 'SAFE' | 'CRITICAL'
  * @returns {string} CSS class name
  */
 export function coverageClass(coverage) {
   switch (coverage) {
     case 'SAFE': return 'safe'
-    case 'PARTIAL': return 'partial'
     case 'CRITICAL': return 'critical'
     default: return 'unknown'
   }
@@ -102,7 +101,6 @@ export function coverageClass(coverage) {
 export function coverageLabel(coverage) {
   switch (coverage) {
     case 'SAFE': return 'FULLY COVERED'
-    case 'PARTIAL': return 'PARTIALLY COVERED'
     case 'CRITICAL': return 'NOT COVERED'
     default: return 'UNKNOWN'
   }

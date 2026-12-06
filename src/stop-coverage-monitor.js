@@ -13,7 +13,7 @@
  * @typedef {Object} CoverageSnapshot
  * @property {string} symbol
  * @property {number} timestamp
- * @property {string} coverage — 'SAFE' | 'PARTIAL' | 'CRITICAL'
+ * @property {string} coverage — 'SAFE' | 'CRITICAL'
  * @property {number} executableSize
  * @property {number} residualSize
  * @property {number | null} averageFillPrice
@@ -28,7 +28,7 @@
  * @returns {Object} { deteriorated, change, alert }
  */
 export function compareCoverage(previous, current) {
-  const coverageOrder = { SAFE: 0, PARTIAL: 1, CRITICAL: 2 }
+  const coverageOrder = { SAFE: 0, CRITICAL: 1 }
   const prevLevel = coverageOrder[previous.coverage] ?? 0
   const currLevel = coverageOrder[current.coverage] ?? 0
 
@@ -37,10 +37,8 @@ export function compareCoverage(previous, current) {
 
   let alert = null
   if (deteriorated) {
-    if (currLevel === 2) {
-      alert = 'STOP_COVERAGE_CRITICAL — stop may not fill before liquidation'
-    } else if (currLevel === 1) {
-      alert = 'STOP_COVERAGE_PARTIAL — stop may only partially fill'
+    if (currLevel === 1) {
+      alert = 'STOP_COVERAGE_CRITICAL — stop will not fill at all'
     }
   }
 

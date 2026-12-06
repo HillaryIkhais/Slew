@@ -420,22 +420,54 @@ export class PhoenixPublicClient extends PhoenixClient {
    * as fresh by the client clock.
    */
   async getOrderBook(symbol) {
+    // Fetch with spline liquidity included — spline data represents concentrated
+    // liquidity that Phoenix's matching engine also considers when matching
+    // market orders. Without it, the executable quantity can be understated.
     const data = await this._fetchJson(
-      `${this.baseURL}/v1/view/orderbook/${encodeURIComponent(symbol)}`
+      `${this.baseURL}/v1/view/orderbook/${encodeURIComponent(symbol)}?include_splines=true`
     )
     const toLevels = (rows) =>
       (rows || [])
         .map((r) => ({ price: Number(r[0]), size: Number(r[1]) }))
         .filter((l) => Number.isFinite(l.price) && Number.isFinite(l.size))
+    const bids = toLevels(data.bids)
+    const asks = toLevels(data.asks)
+
+    // Merge spline liquidity into bid/ask levels. Phoenix spline entries
+    // represent cumulative liquidity at each price; we add the spline size
+    // to the corresponding level's resting size so the exitability simulation
+    // reflects the full executable depth, not just the resting book.
+    const mergeSplines = (levels, splines) => {
+      const merged = levels.map((l) => ({ ...l }))
+      for (const spline of splines || []) {
+        const price = Number(spline.price)
+        const size = Number(spline.size)
+        if (!Number.isFinite(price) || !Number.isFinite(size)) continue
+        const existing = levels.find((l) => l.price === price)
+        if (existing) {
+          existing.size += size
+        } else {
+          levels.push({ price, size })
+        }
+      }
+      return levels.sort((a, b) => b.price - a.price)
+    }
+
+    const splineBids = data.splineBids || data.splines?.bids || []
+    const splineAsks = data.splineAsks || data.splines?.asks || []
+    const mergedBids = mergeSplines(bids, splineBids)
+    const mergedAsks = mergeSplines(asks, splineAsks)
+
     return {
       symbol: data.symbol || symbol,
       slot: Number(data.slot ?? 0),
       mid: Number(data.mid ?? 0),
       fetchedAt: new Date().toISOString(),
-      bids: toLevels(data.bids),
-      asks: toLevels(data.asks),
+      bids: mergedBids,
+      asks: mergedAsks,
       venue: this.venue,
       sourceUrl: `${this.baseURL}/v1/view/orderbook/${encodeURIComponent(symbol)}`,
+      hasSplineData: !!(data.splineBids || data.splines?.bids || data.splines?.asks),
     }
   }
 

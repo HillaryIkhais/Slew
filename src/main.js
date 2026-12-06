@@ -962,11 +962,11 @@ function renderCoverageTrend() {
   }
   const latest = h[h.length - 1]
   const first = h[0]
-  const order = { SAFE: 0, PARTIAL: 1, CRITICAL: 2 }
+  const order = { SAFE: 0, CRITICAL: 1 }
   const deteriorated = order[latest.coverage] > order[first.coverage]
 
   const items = h.map((s, i) => {
-    const cls = s.coverage === 'SAFE' ? 'safe' : s.coverage === 'PARTIAL' ? 'warning' : 'danger'
+    const cls = s.coverage === 'SAFE' ? 'safe' : 'danger'
     return `<span class="mono muted tiny" style="color:var(--${cls})">${escapeHtml(s.coverage)}</span>`
   }).join(' → ')
 
@@ -1005,22 +1005,18 @@ function collapseWaterfall(levels, maxSegments = 10) {
 
 function renderVerdict(r, position, stop) {
   const coverage = position.size > 0 ? (r.executableSize / position.size) * 100 : 0
-  const riskClass = r.riskLevel === 'SAFE' ? 'good' : r.riskLevel === 'PARTIAL' ? 'warn' : 'bad'
+  const riskClass = r.riskLevel === 'SAFE' ? 'good' : 'bad'
   const residualNotional = r.remainingSize * (r.averageFillPrice || position.entryPrice)
   const filledNotional = r.executableSize * (r.averageFillPrice || position.entryPrice)
   const collapsed = collapseWaterfall(r.filledLevels || [])
   const waterfall = buildWaterfall(collapsed.segments, r.positionSize, r.slippageFloorOrCeil || 0, r.side)
   const remainder = unprotectedRemainder(r.positionSize, r.executableSize)
 
-  const stopSourceLabel = stop?.source === 'trader_state'
-    ? `<span class="mono tiny muted">live trader stop #${escapeHtml(String(stop.stopLossId ?? ''))} · kind ${escapeHtml(String(stop.kind ?? ''))}</span>`
-    : `<span class="mono tiny muted">manual inputs</span>`
-
   const banner = r.riskLevel === 'SAFE'
     ? `<div class="banner banner--success"><b>FULL EXIT.</b> The live book can absorb this whole position inside the stop's ${escapeHtml(fmtPct(r.slippageCap))} slippage band. The stop is likely to close you out.</div>`
-    : r.riskLevel === 'PARTIAL'
-      ? `<div class="banner banner--danger"><b>PARTIAL EXIT — ${escapeHtml(fmtCompact(r.remainingSize))} contracts stay exposed.</b> ${escapeHtml(r.reason)}</div>`
-      : `<div class="banner banner--danger"><b>NO EXIT.</b> ${escapeHtml(r.reason)}</div>`
+    : `<div class="banner banner--danger"><b>NO EXIT.</b> ${escapeHtml(r.reason)}</div>`
+
+  const stopSourceLabel = stop?.source === 'trader_state'
 
   el.verdictBox.setAttribute('data-symbol', String(r.symbol || ''))
   el.verdictBox.setAttribute('data-risk', String(r.riskLevel || ''))

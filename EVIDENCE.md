@@ -9,7 +9,7 @@ Submission deadline: **December 8, 10:00pm WAT (Solana)**. Track: Solana main tr
 | `demo/slew-product-demo.mp4` (2:03) | Real UI driven by Playwright against live Phoenix public data. 6 scenes, 6/6 DOM assertions passed. | Captured |
 | `demo/slew-product-demo-verify.png` | Contact sheet of the recorded take | Captured |
 | `demo/slew-film.mp4` (1:10) | Remotion story film built from the same recorded books and audit | Rendered, frames OCR-checked |
-| `demo/exitability-audit.json` / `.md` | Market-wide audit recorded 6 Dec 2026, 15:47 UTC: 10 of 40 measurable markets would not fully fill; $246,565 exposed | Recorded |
+| `demo/exitability-audit.json` / `.md` | Market-wide audit recorded 6 Dec 2026, 19:29 UTC: 10 of 41 measurable markets would not fully fill under IOC all-or-none execution; $500,000 of standard positions remain exposed | Recorded |
 | `film/public/data/books.json`, `film-facts.json` | Live book snapshots (with Solana slots) used by the film | Recorded |
 | `demo/slew-demo.json` | Re-runnable demo script (`scripts/build-video.sh`) | Passing |
 
@@ -31,7 +31,7 @@ Submission deadline: **December 8, 10:00pm WAT (Solana)**. Track: Solana main tr
 - [x] Coverage percentage (executable ÷ position)
 - [x] Order-book waterfall and exit-depth canvas
 - [x] Liquidation price and distance displayed
-- [x] Coverage classification: FULL EXIT / PARTIAL EXIT / NO EXIT
+- [x] Coverage classification: FULL EXIT / NO EXIT (IOC all-or-none)
 
 ## Stop coverage monitoring
 
