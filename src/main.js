@@ -313,19 +313,21 @@ function renderAudit(result, { live }) {
   el.auditBox.innerHTML = `
     ${headline}
     ${metrics}
-    <table class="audit-table">
-      <thead>
-        <tr>
-          <th>Market</th>
-          <th>Stop verdict</th>
-          <th>Fill at stop</th>
-          <th>Left exposed</th>
-          <th>Bid depth ≤1%</th>
-          <th>Slot</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
+    <div class="table-scroll">
+      <table class="audit-table">
+        <thead>
+          <tr>
+            <th>Market</th>
+            <th>Stop verdict</th>
+            <th>Fill at stop</th>
+            <th>Left exposed</th>
+            <th>Bid depth ≤1%</th>
+            <th>Slot</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
     <p class="source-line" style="margin-top:12px">
       ${live ? 'LIVE RUN' : 'RECORDED RUN'} · ${escapeHtml(m.venue)} · ${escapeHtml(m.sourceUrl)} ·
       taken ${escapeHtml(m.finishedAt)} · ${s.marketsWithBook} of ${s.marketsAuditable} active perps had a

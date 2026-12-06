@@ -72,7 +72,7 @@ export const ProposalScene: React.FC = () => {
     {
       symbol: "METADAO",
       side: "sell",
-      size: Number((META.exposed / 2).toFixed(4)),
+      size: Number(META.exposed.toFixed(4)),
       type: "reduce_only",
       reason: "close exposure that the stop-loss cannot fill inside its slippage band",
     },
@@ -111,7 +111,7 @@ export const ProposalScene: React.FC = () => {
               <div>
                 <div style={{ fontFamily: fonts.mono, fontSize: 18, color: colors.boneDim }}>SIZE</div>
                 <div style={{ fontFamily: fonts.mono, fontSize: 34, color: colors.bone, marginTop: 6 }}>
-                  {fmtQty(META.exposed / 2)}
+                  {fmtQty(META.exposed)}
                 </div>
               </div>
               <div>
