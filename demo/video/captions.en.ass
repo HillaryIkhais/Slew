@@ -1,0 +1,21 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,Arial,40,&H00FFFFFF,&H000000FF,&H00101010,&HA0000000,0,0,0,0,100,100,0,0,3,2,0,2,80,80,64,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+
+Dialogue: 0,0:00:02.898,0:00:11.019,Caption,,0,0,0,,A stop-loss is a price trigger. This is a fifty thousand dollar long on a thin Phoenix perp market, with a one percent slippage band.
+Dialogue: 0,0:00:46.323,0:00:56.836,Caption,,0,0,0,,SLEW walks the live Phoenix order book inside that band. The green mass is what the market can actually absorb. The red hatched region is the position that has no book under it.
+Dialogue: 0,0:01:00.799,0:01:11.132,Caption,,0,0,0,,The verdict is blunt. This stop only fills a small slice of the position, and most of the notional is still exposed. A triggered stop is not the same thing as an exit.
+Dialogue: 0,0:01:15.260,0:01:23.778,Caption,,0,0,0,,On a deep market the same tool tells a different story. The full position fits inside the band, so the stop can actually close you out.
+Dialogue: 0,0:01:31.736,0:01:44.835,Caption,,0,0,0,,This is not one bad market. SLEW audited the live Phoenix perp books. Ten of the forty measurable markets could not absorb a standard fifty thousand dollar exit inside a one percent band — a quarter of every market we could actually measure. Two hundred forty six thousand dollars of notional was left exposed across that audit.
+Dialogue: 0,0:01:44.835,0:01:56.815,Caption,,0,0,0,,SLEW can show the exact corrective order, but it never signs or sends it. No key, no signature, no fake execution. It tells you whether the market can actually fill your stop.

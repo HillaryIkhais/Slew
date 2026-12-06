@@ -1,0 +1,23 @@
+[
+  {
+    "type": "click",
+    "t": 12169,
+    "x": 1360,
+    "y": 896,
+    "selector": "#preset-thin"
+  },
+  {
+    "type": "click",
+    "t": 75260,
+    "x": 1193,
+    "y": 1067,
+    "selector": "#preset-deep"
+  },
+  {
+    "type": "click",
+    "t": 104835,
+    "x": 1360,
+    "y": -323,
+    "selector": "#preset-thin"
+  }
+]

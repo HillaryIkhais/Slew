@@ -1,0 +1,68 @@
+{
+  "tag": "en",
+  "voice": "en-us",
+  "rate": 165,
+  "totalDriftMs": 6961,
+  "overruns": [
+    {
+      "scene": 4,
+      "atMs": 91736,
+      "sceneEndMs": 104835,
+      "spokenMs": 20060,
+      "overrunMs": 6961,
+      "text": "This is not one bad market. SLEW audited the live Phoenix perp books. Ten of the forty measurable markets could not absorb a standard fifty thousand dollar exit inside a one percent band — a quarter of every market we could actually measure. Two hundred forty six thousand dollars of notional was left exposed across that audit."
+    }
+  ],
+  "lines": [
+    {
+      "scene": 0,
+      "atMs": 2898,
+      "sceneEndMs": 46323,
+      "spokenMs": 8121,
+      "overrunMs": 0,
+      "text": "A stop-loss is a price trigger. This is a fifty thousand dollar long on a thin Phoenix perp market, with a one percent slippage band."
+    },
+    {
+      "scene": 1,
+      "atMs": 46323,
+      "sceneEndMs": 60799,
+      "spokenMs": 10513,
+      "overrunMs": 0,
+      "text": "SLEW walks the live Phoenix order book inside that band. The green mass is what the market can actually absorb. The red hatched region is the position that has no book under it."
+    },
+    {
+      "scene": 2,
+      "atMs": 60799,
+      "sceneEndMs": 75260,
+      "spokenMs": 10333,
+      "overrunMs": 0,
+      "text": "The verdict is blunt. This stop only fills a small slice of the position, and most of the notional is still exposed. A triggered stop is not the same thing as an exit."
+    },
+    {
+      "scene": 3,
+      "atMs": 75260,
+      "sceneEndMs": 91736,
+      "spokenMs": 8518,
+      "overrunMs": 0,
+      "text": "On a deep market the same tool tells a different story. The full position fits inside the band, so the stop can actually close you out."
+    },
+    {
+      "scene": 4,
+      "atMs": 91736,
+      "sceneEndMs": 104835,
+      "spokenMs": 20060,
+      "overrunMs": 6961,
+      "text": "This is not one bad market. SLEW audited the live Phoenix perp books. Ten of the forty measurable markets could not absorb a standard fifty thousand dollar exit inside a one percent band — a quarter of every market we could actually measure. Two hundred forty six thousand dollars of notional was left exposed across that audit."
+    },
+    {
+      "scene": 5,
+      "atMs": 104835,
+      "sceneEndMs": 123438,
+      "spokenMs": 11980,
+      "overrunMs": 0,
+      "text": "SLEW can show the exact corrective order, but it never signs or sends it. No key, no signature, no fake execution. It tells you whether the market can actually fill your stop."
+    }
+  ],
+  "narration": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/demo/video/narration.en.m4a",
+  "captions": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/demo/video/captions.en.srt"
+}

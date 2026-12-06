@@ -1,0 +1,13 @@
+{
+  "output": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/demo/video/video.voiceover.mp4",
+  "raw": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/demo/video/.source/video.webm",
+  "narration": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/demo/video/narration.en.m4a",
+  "captions": "demo/video/captions.en.ass",
+  "ffmpeg": "/opt/anaconda3/lib/python3.12/site-packages/imageio_ffmpeg/binaries/ffmpeg-macos-aarch64-v7.1",
+  "size": "1920x1080",
+  "zoom": 1.0,
+  "durationSec": "123.483991",
+  "width": 1920,
+  "height": 1080,
+  "verifySheet": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/demo/video/verify-sheet.png"
+}

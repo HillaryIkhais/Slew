@@ -213,6 +213,7 @@ async function loadStoredAudit() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const result = await res.json()
     renderAudit(result, { live: false })
+    el.auditStatus.textContent = `Recorded audit · ${new Date(result.meta.finishedAt).toLocaleString('en-US')} · press “Run live audit” to re-measure.`
   } catch (err) {
     el.auditStatus.textContent = ''
     el.auditBox.innerHTML =

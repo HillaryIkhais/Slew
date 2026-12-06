@@ -1,0 +1,35 @@
+{
+  "tag": "en",
+  "lines": [
+    {
+      "atMs": 2898,
+      "endMs": 46323,
+      "text": "A stop-loss is a price trigger. This is a fifty thousand dollar long on a thin Phoenix perp market, with a one percent slippage band."
+    },
+    {
+      "atMs": 46323,
+      "endMs": 60799,
+      "text": "SLEW walks the live Phoenix order book inside that band. The green mass is what the market can actually absorb. The red hatched region is the position that has no book under it."
+    },
+    {
+      "atMs": 60799,
+      "endMs": 75260,
+      "text": "The verdict is blunt. This stop only fills a small slice of the position, and most of the notional is still exposed. A triggered stop is not the same thing as an exit."
+    },
+    {
+      "atMs": 75260,
+      "endMs": 91736,
+      "text": "On a deep market the same tool tells a different story. The full position fits inside the band, so the stop can actually close you out."
+    },
+    {
+      "atMs": 91736,
+      "endMs": 104835,
+      "text": "This is not one bad market. SLEW audited the live Phoenix perp books. Ten of the forty measurable markets could not absorb a standard fifty thousand dollar exit inside a one percent band — a quarter of every market we could actually measure. Two hundred forty six thousand dollars of notional was left exposed across that audit."
+    },
+    {
+      "atMs": 104835,
+      "endMs": 123438,
+      "text": "SLEW can show the exact corrective order, but it never signs or sends it. No key, no signature, no fake execution. It tells you whether the market can actually fill your stop."
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "config": "slew-demo.json",
+  "mode": "record",
+  "assertions": [
+    {
+      "scene": 0,
+      "passed": true,
+      "failures": []
+    },
+    {
+      "scene": 1,
+      "passed": true,
+      "failures": []
+    },
+    {
+      "scene": 2,
+      "passed": true,
+      "failures": []
+    },
+    {
+      "scene": 3,
+      "passed": true,
+      "failures": []
+    },
+    {
+      "scene": 4,
+      "passed": true,
+      "failures": []
+    },
+    {
+      "scene": 5,
+      "passed": true,
+      "failures": []
+    }
+  ],
+  "startedAt": "2026-12-06T16:33:29.961Z",
+  "passed": true,
+  "durationMs": 123438
+}
