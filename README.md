@@ -4,6 +4,22 @@ You set a stop-loss on Phoenix expecting it to close your position when the trig
 
 Phoenix submits stop-losses as market orders with a slippage cap (default 10%). When the order book lacks enough liquidity inside that band, only part of your position fills — or none of it. The rest stays exposed to liquidation while you believe you are protected.
 
+## Demo videos
+
+- **Product walkthrough — 2:03.** `demo/slew-product-demo.mp4`. Playwright drives the real UI against live Phoenix public data: a thin market, a deep market, the recorded market-wide audit, and the unsigned corrective proposal. Every scene is gated by a DOM assertion; the narration is generated locally, not a synthetic market.
+- **Story film — 1:10.** `demo/slew-film.mp4`. A Remotion film built from the same recorded books and audit, with the exit-depth mechanism drawn as an instrument. Source: `film/`.
+
+Both artifacts use recorded live data with Solana slots shown. The corrective order is labelled **PROPOSAL — NOT SIGNED, NOT SENT** everywhere it appears.
+
+## What is real, and what is not
+
+| Real | Not done |
+| --- | --- |
+| Live Phoenix L2 order books, mark prices and market list from the public REST API | No Phoenix trader session, so no real position is read from a trader account |
+| Exitability computed by walking the actual bids/asks inside the slippage band | No corrective order is signed or sent; no fill is claimed |
+| Market-wide audit recorded from live books (`demo/exitability-audit.json`, 6 Dec 2026) | Liquidation price is a SLEW estimate, not the venue's own value |
+| Corrective reduce-only order payload, shown in full | Coverage trend is only as current as the last loaded snapshot |
+
 ## What is happening today
 
 A trader holds a leveraged perpetual position and attaches a stop-loss at 5% below entry. The stop triggers. The order book has thinned since the position was opened. The market order slips past the slippage floor and only part of the size executes. The trader walks away thinking they are out; they are still holding a fraction of the position, now closer to liquidation than before.
@@ -22,19 +38,20 @@ A live audit across all active Phoenix perp markets shows this is not an edge ca
 
 | Outcome | Markets | Share of audited |
 | --- | --- | --- |
-| Stop would **fully** fill | 30 of 40 | 75.0% |
-| Stop would **partially** fill | 10 of 40 | 25.0% |
-| Stop would **not fill at all** | 0 of 40 | 0.0% |
+| Stop would **fully** fill | 26 of 36 | 72.2% |
+| Stop would **partially** fill | 10 of 36 | 27.8% |
+| Stop would **not fill at all** | 0 of 36 | 0.0% |
 
-**25% of audited markets could not absorb a $50,000 long exit inside a 1.0% slippage band.** Across all audited markets, $246,565 of that standard position would have remained exposed when the stop fired.
+**27.8% of audited markets could not absorb a $50,000 long exit inside a 1.0% slippage band.** Across all audited markets, $336,083 of that standard position would have remained exposed when the stop fired.
 
 Worst offenders (fill ratio / unfilled at stop):
-- **ANSEM** — 0.7% fill — $49,665 exposed
-- **METADAO** — 1.9% fill — $49,030 exposed
-- **PEARL** — 11.2% fill — $44,412 exposed
-- **XRP** — 50.8% fill — $24,583 exposed
+- **BP** — 2.2% fill — $48,895 exposed
+- **SKR** — 12.1% fill — $43,941 exposed
+- **DRV** — 50.3% fill — $24,863 exposed
+- **RAY** — 57.2% fill — $21,380 exposed
+- **CHIP** — 83.0% fill — $8,477 exposed
 
-Full audit: `demo/exitability-audit.md`. Reproduce with `node scripts/run-audit.mjs`.
+Full audit: `demo/exitability-audit.md`. Reproduce with `node scripts/run-audit.mjs --notional 50000 --slippage 0.01`.
 
 ## What SLEW changes
 

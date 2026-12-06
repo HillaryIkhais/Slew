@@ -1,71 +1,84 @@
 # SLEW — Evidence Package
 
-## Submission deadline: December 8, 10:00pm WAT (Solana)
+Submission deadline: **December 8, 10:00pm WAT (Solana)**. Track: Solana main track ($50,000 prize pool).
 
-## Track: Solana main track ($50,000 prize pool)
+## Captured artifacts
 
-## Evidence to capture
+| Artifact | What it shows | Status |
+| --- | --- | --- |
+| `demo/slew-product-demo.mp4` (2:03) | Real UI driven by Playwright against live Phoenix public data. 6 scenes, 6/6 DOM assertions passed. | Captured |
+| `demo/slew-product-demo-verify.png` | Contact sheet of the recorded take | Captured |
+| `demo/slew-film.mp4` (1:10) | Remotion story film built from the same recorded books and audit | Rendered, frames OCR-checked |
+| `demo/exitability-audit.json` / `.md` | Market-wide audit recorded 6 Dec 2026, 15:47 UTC: 10 of 40 measurable markets would not fully fill; $246,565 exposed | Recorded |
+| `film/public/data/books.json`, `film-facts.json` | Live book snapshots (with Solana slots) used by the film | Recorded |
+| `demo/slew-demo.json` | Re-runnable demo script (`scripts/build-video.sh`) | Passing |
 
-### 1. Core question demonstration
-Record a demonstration showing:
-- [ ] Real Phoenix trader account connected
-- [ ] Position, margin, stop order, and live order book read
-- [ ] Stop-loss simulated against available liquidity within slippage cap
-- [ ] Executable quantity calculated
-- [ ] Residual exposure shown (position that would remain exposed)
-- [ ] Liquidation distance recalculated for residual
-- [ ] Corrective reduce-only order built for the unsafe remainder
-- [ ] Trader reviews and signs the corrective order
-- [ ] Fill reconciled and proof record produced
+## Core question demonstration
 
-### 2. Exitability Report screen
-- [ ] Position size, executable size, residual size displayed
-- [ ] Coverage percentage (executable ÷ position)
-- [ ] Order-book waterfall visualization
-- [ ] Liquidation price and distance displayed
-- [ ] Coverage classification: SAFE / PARTIAL / CRITICAL
+- [ ] Real Phoenix trader account connected — **not done.** No trader session is available; the UI says so and the position is entered manually.
+- [x] Live order book read from Phoenix public REST API, with slot and source URL
+- [x] Stop-loss simulated against available liquidity within the slippage cap
+- [x] Executable quantity calculated
+- [x] Residual exposure shown (position that would remain exposed)
+- [x] Liquidation price/distance shown, labelled as a SLEW estimate
+- [x] Corrective reduce-only order built for the unsafe remainder
+- [ ] Trader reviews and signs the corrective order — **not done.** The order is labelled `PROPOSAL — NOT SIGNED, NOT SENT`.
+- [ ] Fill reconciled and proof record produced — **not done.** No order is sent, so there is no fill to reconcile.
 
-### 3. Stop coverage monitoring
-- [ ] Coverage snapshot recorded at point in time
-- [ ] Deterioration detected when book thins (SAFE → PARTIAL → CRITICAL)
-- [ ] Alert generated when coverage deteriorates
+## Exitability Report screen
 
-### 4. Real fills vs simulated distinction
-- [ ] Simulated fill estimates clearly labeled as estimates
-- [ ] Actual fills from signed transactions distinguished
-- [ ] No claim that a snapshot guarantees future execution
+- [x] Position size, executable size, residual size displayed
+- [x] Coverage percentage (executable ÷ position)
+- [x] Order-book waterfall and exit-depth canvas
+- [x] Liquidation price and distance displayed
+- [x] Coverage classification: FULL EXIT / PARTIAL EXIT / NO EXIT
+
+## Stop coverage monitoring
+
+- [x] Coverage snapshot recorded per loaded book
+- [x] Deterioration detection implemented in `src/stop-coverage-monitor.js`
+- [x] Alert/toast on deterioration
+- [ ] Long-running deterioration captured on video — not claimed
+
+## Real vs simulated
+
+- [x] Simulated fill estimates labelled as estimates
+- [x] No actual fills are presented, because nothing is signed or sent
+- [x] No claim that a snapshot guarantees future execution
 
 ## Code files for evidence
+
 - `src/margin.js` — liquidation price, PnL, margin, distance-to-liq
 - `src/orderbook.js` — slippage-capped market sell/buy simulation
 - `src/exitability.js` — stop-loss exitability analysis + corrective orders
 - `src/exitability-report.js` — Exitability Report generation
 - `src/liquidity-waterfall.js` — order book waterfall visualization
 - `src/stop-coverage-monitor.js` — continuous coverage monitoring
-- `src/phoenix-client.js` — Phoenix API adapter (mock + live)
+- `src/phoenix-client.js` — Phoenix API adapter (live)
 - `src/order.js` — reduce-only order builder + Rise SDK skeleton
 - `src/reconcile.js` — fill reconciliation + proof record
 
-## Tests (8 suites, all passing)
-```
-npm test
-margin.test.js        ✓
-orderbook.test.js     ✓
-exitability.test.js   ✓
-exposure.test.js      ✓
-exitability-report.test.js ✓
-liquidity-waterfall.test.js ✓
-stop-coverage-monitor.test.js ✓
-reconcile.test.js     ✓
-```
+## Tests
+
+`npm test` — 9 tests passing. `npm run build` — passes.
+
+## Visual/functional QC performed
+
+- Desktop (1600×900) and mobile (390×844) screenshots captured from the running app.
+- Programmatic layout QC: no failed requests; no page-level horizontal overflow after wrapping the audit table in `.table-scroll`.
+- Exported film frames extracted and OCR-checked (coverage numbers, slot labels, proposal size, endcard). This caught and fixed a proposal-size error in the film.
+- Demo scripts rehearsed before recording; assertions gate every recorded take.
+- No human eye-pass review has been performed.
 
 ## Registration requirements (Solana)
-- [ ] Public GitHub repo URL
-- [ ] Phoenix mainnet integration (live trader account)
-- [ ] Rise SDK integration for order signing
-- [ ] Deployed program/contract (if applicable)
+
+- [ ] Public GitHub repo URL with the final videos committed
+- [ ] Phoenix mainnet integration with a live trader account — blocked on a trader session
+- [ ] Rise SDK integration for order signing — skeleton only, not wired
+- [ ] Submission form completed
 
 ## Important notes
-- Do NOT bolt on PREDICT just for the $1,000 bounty — SLEW belongs in the $50,000 main competition
-- Tetherline is the main competitor (execution guard for AI agents) — SLEW's differentiator is protecting human traders' existing stop-losses
-- The main risk is getting a real eligible Phoenix trader to demonstrate the workflow
+
+- Do NOT bolt on PREDICT just for the $1,000 bounty — SLEW belongs in the $50,000 main competition.
+- Tetherline is the main competitor (execution guard for AI agents) — SLEW's differentiator is protecting human traders' existing stop-losses.
+- The main open risk is still a real eligible Phoenix trader demonstrating the workflow. Do not fabricate one.

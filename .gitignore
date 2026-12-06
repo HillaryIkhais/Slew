@@ -4,3 +4,6 @@ dist/
 .env.local
 *.log
 .DS_Store
+# Raw recording sidecars (final MP4s are copied to demo/*.mp4)
+demo/video/
+film/out/
