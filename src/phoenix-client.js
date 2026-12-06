@@ -474,20 +474,23 @@ export class PhoenixPublicClient extends PhoenixClient {
           const spec = specs[p.symbol] || {}
           const size = this.lotsToSize(p.basePositionLots, spec.baseLotsDecimals)
           const entryPrice = this.ticksToPrice(p.entryPriceUsd, spec.tickSizeInQuoteLotsPerBaseLot)
+          // markPrice comes from separate market data feed (getMarketData) —
+          // do not substitute entry price for live venue mark price.
+          const markPrice = p.markPrice ?? entryPrice
           return {
             symbol: p.symbol,
             side: p.side,
             size,
             entryPrice,
-            markPrice: entryPrice, // mark price comes from separate market data feed
+            markPrice,
             rawBasePositionLots: p.basePositionLots,
             rawEntryPriceUsd: p.entryPriceUsd,
             marketSpecs: spec,
             virtualQuotePosition: Number(p.virtualQuotePositionLots ?? 0),
             stopLossTriggers: (p.stopLossTriggers || []).map((t) => ({
               stopLossId: t.stopLossId,
-              triggerPrice: Number(t.trigger?.triggerPriceTicks ?? 0) / 1e6,
-              executionPrice: Number(t.trigger?.executionPriceTicks ?? 0) / 1e6,
+              triggerPrice: this.ticksToPrice(t.trigger?.triggerPriceTicks, spec.tickSizeInQuoteLotsPerBaseLot),
+              executionPrice: this.ticksToPrice(t.trigger?.executionPriceTicks, spec.tickSizeInQuoteLotsPerBaseLot),
               slippageBps: t.trigger?.executionPriceTicks != null && t.trigger?.triggerPriceTicks != null
                 ? Math.abs(Number(t.trigger.executionPriceTicks) - Number(t.trigger.triggerPriceTicks)) / Number(t.trigger.triggerPriceTicks) * 10000
                 : null,
@@ -497,8 +500,8 @@ export class PhoenixPublicClient extends PhoenixClient {
             })),
             takeProfitTriggers: (p.takeProfitTriggers || []).map((t) => ({
               takeProfitId: t.takeProfitId,
-              triggerPrice: Number(t.trigger?.triggerPriceTicks ?? 0) / 1e6,
-              executionPrice: Number(t.trigger?.executionPriceTicks ?? 0) / 1e6,
+              triggerPrice: this.ticksToPrice(t.trigger?.triggerPriceTicks, spec.tickSizeInQuoteLotsPerBaseLot),
+              executionPrice: this.ticksToPrice(t.trigger?.executionPriceTicks, spec.tickSizeInQuoteLotsPerBaseLot),
               side: t.trigger?.side,
               kind: t.trigger?.kind,
               status: t.status,
