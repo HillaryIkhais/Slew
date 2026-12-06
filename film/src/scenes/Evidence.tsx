@@ -2,8 +2,8 @@
 //
 //   contrast  the same tool, the same position size, the same band: a deep
 //             market and a thin one. Only the depth changed.
-//   audit     the real product's market-wide audit: 39.6% of measurable
-//             Phoenix perp markets would not fully fill a standard position.
+//   audit     the real product's market-wide audit, read from the recorded
+//             run the product itself loads. Every number comes from that run.
 //   ledger    the measured rows themselves, one line per market.
 
 import React from "react";
@@ -307,7 +307,7 @@ export const AuditScene: React.FC = () => {
       </AbsoluteFill>
 
       <Src>
-        The live product's audit · {s.marketsWithBook} of {s.marketsAuditable} listed perp markets with a book · $50,000 long exit · 1% band · recorded run
+        The live product's audit · {s.marketsWithBook} of {s.marketsAuditable} listed perp markets with a book · $50,000 long exit · 1% band · recorded {audit.meta.finishedAt.slice(0, 10)}
       </Src>
     </AbsoluteFill>
   );
@@ -440,7 +440,7 @@ export const LedgerScene: React.FC = () => {
       </AbsoluteFill>
 
       <Src>
-        Phoenix perp · {audit.summary.marketsAuditable} markets measured · live L2 book per market · {audit.summary.marketsWithBook} with a book · recorded run
+        Phoenix perp · {audit.summary.marketsAuditable} markets measured · live L2 book per market · {audit.summary.marketsWithBook} with a book · recorded {audit.meta.finishedAt.slice(0, 10)}
       </Src>
     </AbsoluteFill>
   );
