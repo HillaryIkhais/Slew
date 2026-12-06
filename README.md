@@ -16,6 +16,26 @@ Active Phoenix perpetuals traders — anyone holding leveraged positions who rel
 
 An unfilled or partially filled stop turns an expected, controlled exit into a much larger loss. The trader discovers the gap between "triggered" and "executed" only after the damage is done. Reviewing order books manually before every stop is set is impractical, especially across multiple positions and fast-moving markets.
 
+## Live audit evidence
+
+A live audit across all active Phoenix perp markets shows this is not an edge case — it is systematic:
+
+| Outcome | Markets | Share of audited |
+| --- | --- | --- |
+| Stop would **fully** fill | 30 of 40 | 75.0% |
+| Stop would **partially** fill | 10 of 40 | 25.0% |
+| Stop would **not fill at all** | 0 of 40 | 0.0% |
+
+**25% of audited markets could not absorb a $50,000 long exit inside a 1.0% slippage band.** Across all audited markets, $246,565 of that standard position would have remained exposed when the stop fired.
+
+Worst offenders (fill ratio / unfilled at stop):
+- **ANSEM** — 0.7% fill — $49,665 exposed
+- **METADAO** — 1.9% fill — $49,030 exposed
+- **PEARL** — 11.2% fill — $44,412 exposed
+- **XRP** — 50.8% fill — $24,583 exposed
+
+Full audit: `demo/exitability-audit.md`. Reproduce with `node scripts/run-audit.mjs`.
+
 ## What SLEW changes
 
 SLEW calculates how much of a position can actually exit through the live Phoenix order book under the stop's execution constraints. It walks the real bids (for a long stop) or asks (for a short stop), applies the slippage cap, and shows exactly how much would fill and how much would remain exposed — before the stop is ever needed.
@@ -47,4 +67,4 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5174. Select a market, enter your position and stop, and load the live book. No wallet connection is required to read the market data and see the exitability verdict.
+Open http://localhost:5173. Select a market, enter your position and stop, and load the live book. No wallet connection is required to read the market data and see the exitability verdict.
