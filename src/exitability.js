@@ -62,17 +62,8 @@ export function analyseExitability(position, book, stop) {
 
   // Determine corrective order for the unsafe remainder
   let correctiveOrder = null
-  if (sim.remainingSize > 0 && sim.remainingSize < position.size) {
-    // Partial fill — remaining is unsafe, build corrective reduce-only
-    const exitSide = position.side === 'long' ? 'sell' : 'buy'
-    correctiveOrder = buildReduceOnlyOrder({
-      symbol: position.symbol,
-      side: exitSide,
-      size: sim.remainingSize,
-      type: 'reduce_only',
-    })
-  } else if (sim.remainingSize >= position.size && sim.executableSize === 0) {
-    // No fill at all — entire position unsafe
+  if (!sim.fullyFilled) {
+    // IOC order cancelled — entire position remains exposed
     const exitSide = position.side === 'long' ? 'sell' : 'buy'
     correctiveOrder = buildReduceOnlyOrder({
       symbol: position.symbol,
@@ -82,16 +73,12 @@ export function analyseExitability(position, book, stop) {
     })
   }
 
-  // Risk level
+  // Risk level — IOC all-or-none: either full fill or nothing
   let riskLevel
   let reason
   if (sim.fullyFilled && !sim.wouldLiquidateIfUnfilled) {
     riskLevel = 'SAFE'
     reason = 'Stop-loss should fully execute within slippage band; position likely exits before liquidation.'
-  } else if (sim.executableSize > 0 && sim.remainingSize > 0) {
-    riskLevel = 'PARTIAL'
-    reason = `Stop-loss would partially fill (${sim.executableSize.toFixed(2)} / ${position.size.toFixed(2)}). ` +
-      `${sim.remainingSize.toFixed(2)} remains exposed and could reach liquidation.`
   } else {
     riskLevel = 'CRITICAL'
     reason = 'Stop-loss unlikely to fill within slippage band. Position remains fully exposed to liquidation.'

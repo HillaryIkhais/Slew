@@ -38,26 +38,26 @@ A live audit across all active Phoenix perp markets shows this is not an edge ca
 
 | Outcome | Markets | Share of audited |
 | --- | --- | --- |
-| Stop would **fully** fill | 26 of 36 | 72.2% |
-| Stop would **partially** fill | 10 of 36 | 27.8% |
-| Stop would **not fill at all** | 0 of 36 | 0.0% |
+| Stop would **fully** fill | 31 of 41 | 75.6% |
+| Stop would **partially** fill | 0 of 41 | 0.0% |
+| Stop would **not fill at all** | 10 of 41 | 24.4% |
 
-**27.8% of audited markets could not absorb a $50,000 long exit inside a 1.0% slippage band.** Across all audited markets, $336,083 of that standard position would have remained exposed when the stop fired.
+**24.4% of audited markets could not absorb a $50,000 long exit inside a 10.0% slippage band.** Across all audited markets, $500,000 of that standard position would have remained exposed when the stop fired.
 
 Worst offenders (fill ratio / unfilled at stop):
-- **BP** — 2.2% fill — $48,895 exposed
-- **SKR** — 12.1% fill — $43,941 exposed
-- **DRV** — 50.3% fill — $24,863 exposed
-- **RAY** — 57.2% fill — $21,380 exposed
-- **CHIP** — 83.0% fill — $8,477 exposed
+- **BP** — 0.0% fill — $50,000 exposed
+- **SKR** — 0.0% fill — $50,000 exposed
+- **PEARL** — 0.0% fill — $50,000 exposed
+- **DRV** — 100.0% fill — $0 exposed
+- **CHIP** — 100.0% fill — $0 exposed
 
-Full audit: `demo/exitability-audit.md`. Reproduce with `node scripts/run-audit.mjs --notional 50000 --slippage 0.01`.
+Full audit: `demo/exitability-audit.md`. Reproduce with `node scripts/run-audit.mjs --notional 50000 --slippage 0.10`.
 
 ## What SLEW changes
 
-SLEW calculates how much of a position can actually exit through the live Phoenix order book under the stop's execution constraints. It walks the real bids (for a long stop) or asks (for a short stop), applies the slippage cap, and shows exactly how much would fill and how much would remain exposed — before the stop is ever needed.
+SLEW calculates how much of a position can actually exit through the live Phoenix order book under the stop's execution constraints. Phoenix stop-losses are submitted as IOC (Immediate or Cancel) orders: if the full position cannot execute within the slippage band, the entire order is cancelled and nothing fills. SLEW walks the real book, applies the slippage cap, and shows exactly whether your stop would execute in full or not at all — before the stop is ever needed.
 
-The mechanism is one number: coverage. Executable size divided by position size. 100% means the stop can close the whole position inside the slippage band. Anything less means part of the position stays exposed to liquidation even if the stop triggers.
+The mechanism is one number: coverage. 100% means the stop can close the whole position inside the slippage band. Anything less means the stop won't execute at all — your position stays fully exposed.
 
 ## Why Phoenix and Solana
 
@@ -67,9 +67,9 @@ Phoenix is the trading venue and the source of execution liquidity. Its order bo
 
 1. Open SLEW and pick a Phoenix market (live market data loads from Phoenix's public API — no wallet required).
 2. Enter your position: side, size, entry price, stop trigger, slippage cap.
-3. SLEW reads the live order book and shows the coverage percentage, the executable quantity, the residual exposure, and the average fill price.
-4. If coverage is below 100%, SLEW builds a reduce-only corrective order for the unsafe remainder. You review it — SLEW never signs or submits anything on your behalf.
-5. Watch the coverage trend as the book changes. A stop that was safe when configured can deteriorate to partial or critical while you hold the position.
+3. SLEW reads the live order book and shows whether your stop would fully execute inside the slippage band — or whether nothing would fill at all.
+4. If coverage is below 100%, SLEW builds a reduce-only corrective order for the full position. You review it — SLEW never signs or submits anything on your behalf.
+5. Watch the coverage trend as the book changes. A stop that was safe when configured can deteriorate to no-fill while you hold the position.
 
 ## What you can verify
 

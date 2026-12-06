@@ -46,7 +46,7 @@ assert.strictEqual(safe.fullyFilled, true, 'fully filled')
 assert.strictEqual(safe.correctiveOrder, null, 'no corrective order needed')
 assert.ok(safe.reason.includes('fully execute'), 'reason mentions full execution')
 
-// Partial fill → PARTIAL with corrective order
+// No fill → CRITICAL with corrective order for full position
 const thinBook = {
   symbol: 'ANT-PERP',
   bids: [{ price: 91.00, size: 200 }],
@@ -56,13 +56,13 @@ const partial = analyseExitability(longPosition, thinBook, {
   triggerPrice: 90.00,
   slippageCap: 0.10,
 })
-assert.strictEqual(partial.riskLevel, 'PARTIAL', 'partial fill is PARTIAL')
-assert.strictEqual(partial.executableSize, 200, '200 executable')
-assert.strictEqual(partial.remainingSize, 800, '800 remains exposed')
+assert.strictEqual(partial.riskLevel, 'CRITICAL', 'IOC not fully filled is CRITICAL')
+assert.strictEqual(partial.executableSize, 0, 'nothing executable within band')
+assert.strictEqual(partial.remainingSize, 1000, 'all remains exposed')
 assert.ok(partial.correctiveOrder !== null, 'corrective order built')
 assert.strictEqual(partial.correctiveOrder.type, 'reduce_only', 'corrective order is reduce_only')
 assert.strictEqual(partial.correctiveOrder.side, 'sell', 'long position → sell corrective')
-assert.strictEqual(partial.correctiveOrder.size, 800, 'corrective size = remaining')
+assert.strictEqual(partial.correctiveOrder.size, 1000, 'corrective order for full position')
 
 // No fill at all → CRITICAL with corrective order for full position
 const emptyBook = {

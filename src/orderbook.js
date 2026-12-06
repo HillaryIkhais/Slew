@@ -56,19 +56,21 @@ export function simulateMarketSell(book, referencePrice, slippageCap = 0.10, max
   }
 
   const executableSize = filled
-  const averageFillPrice = filled > 0 ? filledNotional / filled : null
-  const remainingSize = maxSize - executableSize
+
+  // IOC all-or-none: if the full position cannot execute within the slippage
+  // band, the order is cancelled and nothing fills.
+  const fullyFilled = executableSize >= maxSize
+  const executableSizeFinal = fullyFilled ? maxSize : 0
+  const remainingSize = maxSize - executableSizeFinal
 
   return {
-    executableSize,
-    averageFillPrice,
+    executableSize: executableSizeFinal,
+    averageFillPrice: executableSizeFinal > 0 ? filledNotional / filled : null,
+    filledNotional: fullyFilled ? filledNotional : 0,
     remainingSize,
-    filledLevels,
+    filledLevels: fullyFilled ? filledLevels : [],
     slippageFloor,
-    // A fill is "complete" when the shortfall is floating-point dust, not
-    // literally zero. Without the epsilon a 100.0% fill is reported as
-    // partial, which would be a false claim in the audit.
-    fullyFilled: remainingSize <= maxSize * 1e-9,
+    fullyFilled,
   }
 }
 
@@ -83,7 +85,7 @@ export function simulateMarketSell(book, referencePrice, slippageCap = 0.10, max
  * @returns {Object} same shape as simulateMarketSell
  */
 export function simulateMarketBuy(book, referencePrice, slippageCap = 0.10, maxSize = Infinity) {
-  const asks = (book.asks || []).slice().sort((a, b) => a.price - b.price)
+  const asks = (book.asks || []).slice().sort((a, b) => a.price - a.price)
   const slippageCeil = referencePrice * (1 + slippageCap)
 
   let remaining = maxSize
@@ -103,17 +105,21 @@ export function simulateMarketBuy(book, referencePrice, slippageCap = 0.10, maxS
   }
 
   const executableSize = filled
-  const averageFillPrice = filled > 0 ? filledNotional / filled : null
-  const remainingSize = maxSize - executableSize
+
+  // IOC all-or-none: if the full position cannot execute within the slippage
+  // band, the order is cancelled and nothing fills.
+  const fullyFilled = executableSize >= maxSize
+  const executableSizeFinal = fullyFilled ? maxSize : 0
+  const remainingSize = maxSize - executableSizeFinal
 
   return {
-    executableSize,
-    averageFillPrice,
+    executableSize: executableSizeFinal,
+    averageFillPrice: executableSizeFinal > 0 ? filledNotional / filled : null,
+    filledNotional: fullyFilled ? filledNotional : 0,
     remainingSize,
-    filledLevels,
+    filledLevels: fullyFilled ? filledLevels : [],
     slippageCeil,
-    // See simulateMarketSell: treat floating-point dust as a complete fill.
-    fullyFilled: remainingSize <= maxSize * 1e-9,
+    fullyFilled,
   }
 }
 
@@ -166,12 +172,16 @@ export function simulateStopExit(position, book, stop) {
     }
   }
 
-  // Determine whether the remaining exposure reaches liquidation
+  // Determine whether the remaining exposure reaches liquidation.
+  // IOC all-or-none: if fully filled, the position is closed and nothing
+  // remains to liquidate. If not fully filled, the full position remains
+  // exposed — liquidation risk depends on mark price vs liquidation price.
   const liq = liquidationPrice(position)
   const wouldLiquidateIfUnfilled =
     liq !== null &&
-    ((position.side === 'long' && result.averageFillPrice !== null && result.averageFillPrice <= liq) ||
-      (position.side === 'short' && result.averageFillPrice !== null && result.averageFillPrice >= liq))
+    !result.fullyFilled &&
+    ((position.side === 'long' && position.markPrice <= liq) ||
+      (position.side === 'short' && position.markPrice >= liq))
 
   return {
     ...result,

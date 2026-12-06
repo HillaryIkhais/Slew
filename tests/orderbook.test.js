@@ -58,7 +58,7 @@ assert.strictEqual(sellFull.fullyFilled, true, 'fully filled')
 assert.ok(sellFull.averageFillPrice > 0, 'has average fill price')
 assert.ok(sellFull.averageFillPrice <= 91.00, 'fill price at or below trigger')
 
-// Partial fill — thin book, slippage floor cuts off
+// No fill — thin book, slippage floor cuts off all liquidity (200 at 91.00, rest at 80.00 below floor 81.90)
 const thinBook = {
   symbol: 'ANT-PERP',
   bids: [
@@ -68,8 +68,8 @@ const thinBook = {
   asks: [],
 }
 const sellPartial = simulateMarketSell(thinBook, 91.00, 0.10, 1000)
-assert.strictEqual(sellPartial.executableSize, 200, 'only 200 executable within band')
-assert.strictEqual(sellPartial.remainingSize, 800, '800 remains exposed')
+assert.strictEqual(sellPartial.executableSize, 0, 'IOC cancelled — nothing executable within band')
+assert.strictEqual(sellPartial.remainingSize, 1000, 'all 1000 remains exposed')
 assert.strictEqual(sellPartial.fullyFilled, false, 'not fully filled')
 assert.strictEqual(sellPartial.slippageFloor, 81.90, 'slippage floor set')
 
@@ -100,8 +100,8 @@ const buyPartialBook = {
   ],
 }
 const buyPartial = simulateMarketBuy(buyPartialBook, 150.00, 0.10, 1000)
-assert.strictEqual(buyPartial.executableSize, 200, 'only 200 executable')
-assert.strictEqual(buyPartial.remainingSize, 800, '800 remains exposed')
+assert.strictEqual(buyPartial.executableSize, 0, 'IOC cancelled — nothing executable within band')
+assert.strictEqual(buyPartial.remainingSize, 1000, 'all remains exposed')
 
 // ---------------------------------------------------------------------------
 // simulateStopExit
