@@ -1,0 +1,103 @@
+{
+  "voice": "am_michael",
+  "speed": 1.0,
+  "fps": 30,
+  "clips": [
+    {
+      "id": "alarm",
+      "scene": "alarm",
+      "file": "voice/alarm.wav",
+      "startSec": 0.6,
+      "duration": 4.55,
+      "text": "Your stop-loss just triggered. The screen says you are protected. But the order book says something else."
+    },
+    {
+      "id": "stair",
+      "scene": "stair",
+      "file": "voice/stair.wav",
+      "startSec": 4.9,
+      "duration": 3.925,
+      "text": "This is the real market. Every level is a price somebody is willing to pay right now."
+    },
+    {
+      "id": "gap",
+      "scene": "gap",
+      "file": "voice/gap.wav",
+      "startSec": 10.8,
+      "duration": 3.4,
+      "text": "Your position is bigger than the ladder. The market cannot absorb all of it."
+    },
+    {
+      "id": "mechanism",
+      "scene": "mechanism",
+      "file": "voice/mechanism.wav",
+      "startSec": 15.7,
+      "duration": 7.5,
+      "text": "So SLEW walks the live order book inside your slippage band. The green mass is what the market can actually absorb. The red hatched region is the position that has no book under it."
+    },
+    {
+      "id": "action",
+      "scene": "action",
+      "file": "voice/action.wav",
+      "startSec": 22.6,
+      "duration": 4.275,
+      "text": "This is a fifty thousand dollar long, exiting into a one percent slippage band."
+    },
+    {
+      "id": "verdict",
+      "scene": "verdict",
+      "file": "voice/verdict.wav",
+      "startSec": 27.5,
+      "duration": 8.35,
+      "text": "The verdict is blunt. Only five point five percent of this position can actually close inside the band. The rest stays exposed. A triggered stop is not the same thing as an exit."
+    },
+    {
+      "id": "contrast",
+      "scene": "contrast",
+      "file": "voice/contrast.wav",
+      "startSec": 33.4,
+      "duration": 4.65,
+      "text": "On a deep market, the same tool tells a different story. The whole position fits, so the stop can close you out."
+    },
+    {
+      "id": "audit",
+      "scene": "audit",
+      "file": "voice/audit.wav",
+      "startSec": 38.3,
+      "duration": 6.925,
+      "text": "This is not one bad market. SLEW measured the live Phoenix perp books. Twenty five percent of them would not fully fill a standard position inside a one percent band."
+    },
+    {
+      "id": "ledger",
+      "scene": "ledger",
+      "file": "voice/ledger.wav",
+      "startSec": 44.2,
+      "duration": 3.95,
+      "text": "Every market, measured the same way, one row each, so you can see exactly where the depth runs out."
+    },
+    {
+      "id": "proposal",
+      "scene": "proposal",
+      "file": "voice/proposal.wav",
+      "startSec": 50.1,
+      "duration": 6.725,
+      "text": "And SLEW shows you the order you would need to close the remainder. Look closely at the stamp. It is a proposal. It is not signed, and it is not sent."
+    },
+    {
+      "id": "payoff",
+      "scene": "payoff",
+      "file": "voice/payoff.wav",
+      "startSec": 55.0,
+      "duration": 5.95,
+      "text": "A triggered stop can still leave a trader exposed. SLEW does not tell you where your stop is. It tells you whether the market can actually fill it."
+    },
+    {
+      "id": "endcard",
+      "scene": "endcard",
+      "file": "voice/endcard.wav",
+      "startSec": 61.0,
+      "duration": 4.525,
+      "text": "SLEW is open source. The link is on screen. Read the books, check your exit, and know before you need it."
+    }
+  ]
+}
