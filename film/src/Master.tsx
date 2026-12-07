@@ -57,7 +57,7 @@ export const Master: React.FC<{ sfx?: boolean; music?: boolean }> = ({ sfx = tru
       {SOUNDTRACK && music && (
         <Audio src={staticFile(SOUNDTRACK)} trimBefore={AUDIO_TRIM} volume={volume} />
       )}
-      {/* Narration: local Kokoro, rendered sentence by sentence at 0.78x with
+      {/* Narration: local Kokoro, rendered sentence by sentence at 0.72x with
           real pauses between sentences. Timed by the rendered clips, not by
           hand — see scripts/slew-voice.py. */}
       {voice.clips.map((c) => (

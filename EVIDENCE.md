@@ -8,15 +8,15 @@ Submission deadline: **December 8, 10:00pm WAT (Solana)**. Track: Solana main tr
 | --- | --- | --- |
 | `demo/slew-product-demo.mp4` (2:03) | Real UI driven by Playwright against live Phoenix public data. 6 scenes, 6/6 DOM assertions passed. | Captured |
 | `demo/slew-product-demo-verify.png` | Contact sheet of the recorded take | Captured |
-| `demo/slew-film.mp4` (1:10) | Remotion story film built from the same recorded books and audit | Rendered, frames OCR-checked |
+| `demo/slew-film.mp4` (2:09) | Remotion story film built from the same recorded books and audit | Rendered, frames OCR-checked |
 | `demo/exitability-audit.json` / `.md` | Market-wide audit recorded 6 Dec 2026, 19:29 UTC: 10 of 41 measurable markets would not fully fill under IOC all-or-none execution; $500,000 of standard positions remain exposed | Recorded |
 | `film/public/data/books.json`, `film-facts.json` | Live book snapshots (with Solana slots) used by the film | Recorded |
 | `demo/slew-demo.json` | Re-runnable demo script (`scripts/build-video.sh`) | Passing |
 
-### Story film — narration + music (shipped `demo/slew-film.mp4`, ~1:10, 70.4s, 1920×1080, h264+aac)
+### Story film — narration + music (shipped `demo/slew-film.mp4`, ~2:09, ~129s, 1920×1080, h264+aac)
 
 * **Voice:** local Kokoro-82M `am_michael`, rendered sentence by sentence at
-  **0.78×** with **0.28 s** pauses between sentences; shortened lines; scene
+  **0.72×** with **0.30 s** pauses between sentences; shortened lines; scene
   clock derived from rendered clip lengths, not guessed reading speeds.
   Source: `film/scripts/slew-voice.py`; clips `film/public/voice/*.wav`
   (12); `film/src/slew-voice.json`; `film/narration.json`.
@@ -24,12 +24,12 @@ Submission deadline: **December 8, 10:00pm WAT (Solana)**. Track: Solana main tr
   `PROPOSAL — NOT SIGNED, NOT SENT`; recorded live data; no fill, no payment,
   no real position claimed.
 * **Music:** Mixkit "Tech House vibes", 122 BPM, `film/public/soundtrack.mp3`,
-  ducked **under** the voice (in-film `MUSIC_VOLUME = 0.1`; shipped v5 mix
-  music bed ~0.07 + fades, voice-led); sound cues one per event.
-* **Measured on the shipped file** (ffmpeg `volumedetect` / `ebur128`):
-  whole-file mean **−24.0 dB**, max **−0.7 dB** (no clipping); voice window
-  mean **−19.5 dB**, max **−1.0 dB**; music-only windows measured down to
-  **−40.3 dB**; integrated loudness **−19.3**; voice reads clearly over bed.
+  ducked **under** the voice (in-film `MUSIC_VOLUME = 0.1`; shipped mix
+  music bed under narration + fades, voice-led); sound cues one per event.
+* **Measured on the shipped file** (ffmpeg `volumedetect` / `ebur128`,
+  shipped cut remuxed −0.7 dB): whole-file mean **−26.8 dB**, max **−0.7 dB**
+  (no clipping); voice window mean **−23.6 dB**, max **−5.2 dB**; music-only
+  **−36.2 dB**; voice reads ~13 dB over bed; integrated loudness **−24.0**.
 * **Render:** `npx remotion render Master` (SLEW `film/`) + pace/level checks;
   frames OCR-checked. KORIN renders are a separate composition and are not
   affected.

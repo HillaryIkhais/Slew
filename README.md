@@ -7,7 +7,7 @@ Phoenix submits stop-losses as market orders with a slippage cap (default 10%). 
 ## Demo videos
 
 - **Product walkthrough — 2:03.** `demo/slew-product-demo.mp4`. Playwright drives the real UI against live Phoenix public data: a thin market, a deep market, the recorded market-wide audit, and the unsigned corrective proposal. Every scene is gated by a DOM assertion; the narration is generated locally, not a synthetic market.
-- **Story film — 1:10.** `demo/slew-film.mp4`. A Remotion film built from the same recorded books and audit, with the exit-depth mechanism drawn as an instrument. Source: `film/`. Narration: local neural Kokoro (`am_michael`, 0.78×, sentence-paused), music bed ducked under the voice; captions-safe on-screen `PROPOSAL — NOT SIGNED, NOT SENT`. Audio levels measured; see `EVIDENCE.md`.
+- **Story film — 2:09.** `demo/slew-film.mp4`. A Remotion film built from the same recorded books and audit, with the exit-depth mechanism drawn as an instrument. Source: `film/`. Narration: local neural Kokoro (`am_michael`, 0.72×, sentence-paused), music bed ducked under the voice; captions-safe on-screen `PROPOSAL — NOT SIGNED, NOT SENT`. Audio levels measured; see `EVIDENCE.md`.
 
 Both artifacts use recorded live data with Solana slots shown. The corrective order is labelled **PROPOSAL — NOT SIGNED, NOT SENT** everywhere it appears.
 

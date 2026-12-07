@@ -1,7 +1,7 @@
 {
   "voice": "am_michael",
-  "speed": 0.78,
-  "sentencePause": 0.28,
+  "speed": 0.72,
+  "sentencePause": 0.3,
   "fps": 30,
   "clips": [
     {
@@ -9,120 +9,120 @@
       "scene": "alarm",
       "file": "voice/alarm.wav",
       "startSec": 0.45,
-      "duration": 5.125,
-      "endSec": 5.575,
-      "sceneEndSec": 4.467,
-      "text": "Your stop-loss triggered. The order book says otherwise."
+      "duration": 7.42,
+      "endSec": 7.87,
+      "sceneEndSec": 8.4,
+      "text": "A leveraged trader hits a stop-loss. It triggered. But the position is still open."
     },
     {
       "id": "stair",
       "scene": "stair",
       "file": "voice/stair.wav",
-      "startSec": 5.925,
-      "duration": 4.925,
-      "endSec": 10.85,
-      "sceneEndSec": 10.367,
-      "text": "This is the real market. Every level is a price somebody will pay right now."
+      "startSec": 8.85,
+      "duration": 6.345,
+      "endSec": 15.195,
+      "sceneEndSec": 16.267,
+      "text": "The order book has prices and liquidity. But it is scattered across many levels."
     },
     {
       "id": "gap",
       "scene": "gap",
       "file": "voice/gap.wav",
-      "startSec": 11.2,
-      "duration": 5.7,
-      "endSec": 16.9,
-      "sceneEndSec": 15.267,
-      "text": "Your position is bigger than the ladder. The market cannot absorb all of it."
+      "startSec": 16.717,
+      "duration": 8.17,
+      "endSec": 24.887,
+      "sceneEndSec": 26.1,
+      "text": "On this real stop, only five point five percent can fill. Ninety-four point five percent has no book under it."
     },
     {
       "id": "mechanism",
       "scene": "mechanism",
       "file": "voice/mechanism.wav",
-      "startSec": 17.25,
-      "duration": 6.175,
-      "endSec": 23.425,
-      "sceneEndSec": 22.167,
-      "text": "SLEW walks the live order book inside your slippage band. Green is what the market can absorb."
+      "startSec": 26.55,
+      "duration": 7.645,
+      "endSec": 34.195,
+      "sceneEndSec": 34.933,
+      "text": "SLEW checks the live order book inside your slippage band. It finds which prices your stop can actually reach."
     },
     {
       "id": "action",
       "scene": "action",
       "file": "voice/action.wav",
-      "startSec": 23.775,
-      "duration": 3.595,
-      "endSec": 27.37,
-      "sceneEndSec": 27.067,
-      "text": "The red hatched region is the position with no book under it."
+      "startSec": 35.383,
+      "duration": 7.57,
+      "endSec": 42.953,
+      "sceneEndSec": 43.8,
+      "text": "You choose one position. One slippage band. SLEW checks one live book."
     },
     {
       "id": "verdict",
       "scene": "verdict",
       "file": "voice/verdict.wav",
-      "startSec": 27.72,
-      "duration": 4.97,
-      "endSec": 32.69,
-      "sceneEndSec": 32.967,
-      "text": "So the exit is walked down, level by level, instead of dumped at one price."
+      "startSec": 44.25,
+      "duration": 8.17,
+      "endSec": 52.42,
+      "sceneEndSec": 53.633,
+      "text": "On this stop, ninety-four point five percent has no book. Five point five percent can exit inside the band."
     },
     {
       "id": "contrast",
       "scene": "contrast",
       "file": "voice/contrast.wav",
-      "startSec": 33.417,
-      "duration": 4.45,
-      "endSec": 37.867,
-      "sceneEndSec": 37.9,
-      "text": "A stop-loss is a promise. The order book is a fact."
+      "startSec": 54.083,
+      "duration": 10.17,
+      "endSec": 64.253,
+      "sceneEndSec": 65.433,
+      "text": "Same trigger, same size. BTC has deep liquidity; this market has almost none. Only the depth changed."
     },
     {
       "id": "audit",
       "scene": "audit",
       "file": "voice/audit.wav",
-      "startSec": 38.35,
-      "duration": 3.795,
-      "endSec": 42.145,
-      "sceneEndSec": 43.8,
-      "text": "Every level, every fill and every slippage cost is recorded onchain."
+      "startSec": 65.883,
+      "duration": 12.045,
+      "endSec": 77.928,
+      "sceneEndSec": 79.2,
+      "text": "Is this just a bad pick? We checked every measurable market. A quarter would not fully fill. Five hundred thousand dollars would remain exposed."
     },
     {
       "id": "ledger",
       "scene": "ledger",
       "file": "voice/ledger.wav",
-      "startSec": 44.25,
-      "duration": 3.245,
-      "endSec": 47.495,
-      "sceneEndSec": 49.7,
-      "text": "You can replay the execution and check it yourself."
+      "startSec": 79.65,
+      "duration": 11.42,
+      "endSec": 91.07,
+      "sceneEndSec": 92.0,
+      "text": "Every measurable market, measured the same way. Forty-one markets with books, out of fifty-six checked. Reproducible from Phoenix."
     },
     {
       "id": "proposal",
       "scene": "proposal",
       "file": "voice/proposal.wav",
-      "startSec": 50.15,
-      "duration": 4.925,
-      "endSec": 55.075,
-      "sceneEndSec": 54.633,
-      "text": "SLEW does not predict the market. It changes how you get out of it."
+      "startSec": 92.45,
+      "duration": 14.52,
+      "endSec": 106.97,
+      "sceneEndSec": 107.4,
+      "text": "SLEW builds the corrective order you would need. Reduce only. Sell the remainder your stop could not fill. Proposal, not signed. Proposal, not sent."
     },
     {
       "id": "payoff",
       "scene": "payoff",
       "file": "voice/payoff.wav",
-      "startSec": 55.425,
-      "duration": 5.955,
-      "endSec": 61.38,
-      "sceneEndSec": 60.533,
-      "text": "Less slippage. Smaller footprint. Same exit."
+      "startSec": 107.85,
+      "duration": 9.32,
+      "endSec": 117.17,
+      "sceneEndSec": 117.6,
+      "text": "A triggered stop can still leave you exposed. SLEW doesn't tell you where your stop is. It tells you whether the market can actually fill it."
     },
     {
       "id": "endcard",
       "scene": "endcard",
       "file": "voice/endcard.wav",
-      "startSec": 61.73,
-      "duration": 5.75,
-      "endSec": 67.48,
-      "sceneEndSec": 70.367,
-      "text": "SLEW is open source. Read the books, check your exit, and know before you need it."
+      "startSec": 118.05,
+      "duration": 10.195,
+      "endSec": 128.245,
+      "sceneEndSec": 128.667,
+      "text": "SLEW. Stop losses don't always close. Find out if yours would work, before you need it. Open source."
     }
   ]
 }
