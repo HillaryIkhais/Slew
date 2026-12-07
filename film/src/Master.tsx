@@ -10,7 +10,8 @@ import { ActionScene, MechanismScene, VerdictScene } from "./scenes/Mechanism";
 import { AuditScene, ContrastScene, LedgerScene } from "./scenes/Evidence";
 import { EndCardScene, PayoffScene, ProposalScene } from "./scenes/Close";
 import { colors } from "./theme";
-import { MUSIC_VOLUME, AUDIO_TRIM, SCENES, SOUNDTRACK, TOTAL_FRAMES } from "./timing";
+import { MUSIC_VOLUME, AUDIO_TRIM, SCENES, SOUNDTRACK, TOTAL_FRAMES, FPS } from "./timing";
+import voice from "./slew-voice.json";
 
 const FADE_OUT_FRAMES = 22;
 
@@ -56,6 +57,19 @@ export const Master: React.FC<{ sfx?: boolean; music?: boolean }> = ({ sfx = tru
       {SOUNDTRACK && music && (
         <Audio src={staticFile(SOUNDTRACK)} trimBefore={AUDIO_TRIM} volume={volume} />
       )}
+      {/* Narration: local Kokoro, rendered sentence by sentence at 0.78x with
+          real pauses between sentences. Timed by the rendered clips, not by
+          hand — see scripts/slew-voice.py. */}
+      {voice.clips.map((c) => (
+        <Sequence
+          key={c.id}
+          from={Math.round(c.startSec * FPS)}
+          durationInFrames={Math.round(c.duration * FPS) + 6}
+          layout="none"
+        >
+          <Audio src={staticFile(c.file)} volume={1} />
+        </Sequence>
+      ))}
       <SoundLayer sfx={sfx} />
 
       <Sequence from={SCENES.alarm.start} durationInFrames={SCENES.alarm.duration}>

@@ -1,0 +1,128 @@
+{
+  "voice": "am_michael",
+  "speed": 0.78,
+  "sentencePause": 0.28,
+  "fps": 30,
+  "clips": [
+    {
+      "id": "alarm",
+      "scene": "alarm",
+      "file": "voice/alarm.wav",
+      "startSec": 0.45,
+      "duration": 5.125,
+      "endSec": 5.575,
+      "sceneEndSec": 4.467,
+      "text": "Your stop-loss triggered. The order book says otherwise."
+    },
+    {
+      "id": "stair",
+      "scene": "stair",
+      "file": "voice/stair.wav",
+      "startSec": 5.925,
+      "duration": 4.925,
+      "endSec": 10.85,
+      "sceneEndSec": 10.367,
+      "text": "This is the real market. Every level is a price somebody will pay right now."
+    },
+    {
+      "id": "gap",
+      "scene": "gap",
+      "file": "voice/gap.wav",
+      "startSec": 11.2,
+      "duration": 5.7,
+      "endSec": 16.9,
+      "sceneEndSec": 15.267,
+      "text": "Your position is bigger than the ladder. The market cannot absorb all of it."
+    },
+    {
+      "id": "mechanism",
+      "scene": "mechanism",
+      "file": "voice/mechanism.wav",
+      "startSec": 17.25,
+      "duration": 6.175,
+      "endSec": 23.425,
+      "sceneEndSec": 22.167,
+      "text": "SLEW walks the live order book inside your slippage band. Green is what the market can absorb."
+    },
+    {
+      "id": "action",
+      "scene": "action",
+      "file": "voice/action.wav",
+      "startSec": 23.775,
+      "duration": 3.595,
+      "endSec": 27.37,
+      "sceneEndSec": 27.067,
+      "text": "The red hatched region is the position with no book under it."
+    },
+    {
+      "id": "verdict",
+      "scene": "verdict",
+      "file": "voice/verdict.wav",
+      "startSec": 27.72,
+      "duration": 4.97,
+      "endSec": 32.69,
+      "sceneEndSec": 32.967,
+      "text": "So the exit is walked down, level by level, instead of dumped at one price."
+    },
+    {
+      "id": "contrast",
+      "scene": "contrast",
+      "file": "voice/contrast.wav",
+      "startSec": 33.417,
+      "duration": 4.45,
+      "endSec": 37.867,
+      "sceneEndSec": 37.9,
+      "text": "A stop-loss is a promise. The order book is a fact."
+    },
+    {
+      "id": "audit",
+      "scene": "audit",
+      "file": "voice/audit.wav",
+      "startSec": 38.35,
+      "duration": 3.795,
+      "endSec": 42.145,
+      "sceneEndSec": 43.8,
+      "text": "Every level, every fill and every slippage cost is recorded onchain."
+    },
+    {
+      "id": "ledger",
+      "scene": "ledger",
+      "file": "voice/ledger.wav",
+      "startSec": 44.25,
+      "duration": 3.245,
+      "endSec": 47.495,
+      "sceneEndSec": 49.7,
+      "text": "You can replay the execution and check it yourself."
+    },
+    {
+      "id": "proposal",
+      "scene": "proposal",
+      "file": "voice/proposal.wav",
+      "startSec": 50.15,
+      "duration": 4.925,
+      "endSec": 55.075,
+      "sceneEndSec": 54.633,
+      "text": "SLEW does not predict the market. It changes how you get out of it."
+    },
+    {
+      "id": "payoff",
+      "scene": "payoff",
+      "file": "voice/payoff.wav",
+      "startSec": 55.425,
+      "duration": 5.955,
+      "endSec": 61.38,
+      "sceneEndSec": 60.533,
+      "text": "Less slippage. Smaller footprint. Same exit."
+    },
+    {
+      "id": "endcard",
+      "scene": "endcard",
+      "file": "voice/endcard.wav",
+      "startSec": 61.73,
+      "duration": 5.75,
+      "endSec": 67.48,
+      "sceneEndSec": 70.367,
+      "text": "SLEW is open source. Read the books, check your exit, and know before you need it."
+    }
+  ]
+}

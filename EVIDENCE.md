@@ -13,6 +13,27 @@ Submission deadline: **December 8, 10:00pm WAT (Solana)**. Track: Solana main tr
 | `film/public/data/books.json`, `film-facts.json` | Live book snapshots (with Solana slots) used by the film | Recorded |
 | `demo/slew-demo.json` | Re-runnable demo script (`scripts/build-video.sh`) | Passing |
 
+### Story film — narration + music (shipped `demo/slew-film.mp4`, ~1:10, 70.4s, 1920×1080, h264+aac)
+
+* **Voice:** local Kokoro-82M `am_michael`, rendered sentence by sentence at
+  **0.78×** with **0.28 s** pauses between sentences; shortened lines; scene
+  clock derived from rendered clip lengths, not guessed reading speeds.
+  Source: `film/scripts/slew-voice.py`; clips `film/public/voice/*.wav`
+  (12); `film/src/slew-voice.json`; `film/narration.json`.
+* **Claims checked in-frame:** corrective order labelled
+  `PROPOSAL — NOT SIGNED, NOT SENT`; recorded live data; no fill, no payment,
+  no real position claimed.
+* **Music:** Mixkit "Tech House vibes", 122 BPM, `film/public/soundtrack.mp3`,
+  ducked **under** the voice (in-film `MUSIC_VOLUME = 0.1`; shipped v5 mix
+  music bed ~0.07 + fades, voice-led); sound cues one per event.
+* **Measured on the shipped file** (ffmpeg `volumedetect` / `ebur128`):
+  whole-file mean **−24.0 dB**, max **−0.7 dB** (no clipping); voice window
+  mean **−19.5 dB**, max **−1.0 dB**; music-only windows measured down to
+  **−40.3 dB**; integrated loudness **−19.3**; voice reads clearly over bed.
+* **Render:** `npx remotion render Master` (SLEW `film/`) + pace/level checks;
+  frames OCR-checked. KORIN renders are a separate composition and are not
+  affected.
+
 ## Core question demonstration
 
 - [ ] Real Phoenix trader account connected — **not done.** No trader session is available; the UI says so and the position is entered manually.

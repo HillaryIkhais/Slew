@@ -9,6 +9,8 @@ import { AuditScene, ContrastScene, LedgerScene } from "./scenes/Evidence";
 import { EndCardScene, PayoffScene, ProposalScene } from "./scenes/Close";
 import { canvas } from "./theme";
 import { FPS, SCENES, TOTAL_FRAMES } from "./timing";
+import { KorinMaster } from "./korin/Master";
+import korinTiming from "./korin/timing.json";
 
 // SLEW's own type, self-hosted: no network at render time, and the film
 // cannot fall back to a different face on the judge's machine.
@@ -32,6 +34,17 @@ loadFont({
   url: staticFile("fonts/ibm-plex-mono-600-normal-latin.woff2"),
   weight: "600",
 });
+loadFont({
+  family: "Inter",
+  url: staticFile("fonts/inter-variable.woff2"),
+  weight: "100 900",
+});
+loadFont({
+  family: "Instrument Serif",
+  url: staticFile("fonts/instrument-serif-italic.woff2"),
+  weight: "400",
+  style: "italic",
+});
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -41,6 +54,14 @@ export const RemotionRoot: React.FC = () => {
         component={Master}
         durationInFrames={TOTAL_FRAMES}
         fps={FPS}
+        width={canvas.width}
+        height={canvas.height}
+      />
+      <Composition
+        id="Korin"
+        component={KorinMaster}
+        durationInFrames={korinTiming.totalFrames}
+        fps={korinTiming.fps}
         width={canvas.width}
         height={canvas.height}
       />
