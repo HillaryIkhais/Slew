@@ -29,7 +29,7 @@ function arg(name, fallback) {
 }
 
 const notionalUsd = Number(arg('--notional', '50000'))
-const slippageCap = Number(arg('--slippage', '0.01'))
+const slippageCap = Number(arg('--slippage', '0.10'))
 const concurrency = Number(arg('--concurrency', '4'))
 
 const client = new PhoenixPublicClient()

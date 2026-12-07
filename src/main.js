@@ -446,14 +446,14 @@ const PRESETS = {
     label: 'Deep market',
     symbols: ['BTC', 'ETH', 'SOL'],
     notional: 50000,
-    slippageCap: 1,
+    slippageCap: 10,
     collateral: 10000,
   },
   thin: {
     label: 'Thin market',
     symbols: ['METADAO', 'ORE', 'ANSEM', 'STONK', 'SKR'],
     notional: 50000,
-    slippageCap: 1,
+    slippageCap: 10,
     collateral: 10000,
   },
 }
@@ -745,12 +745,16 @@ function renderTraderState(ts) {
           <td class="monospace" style="text-align:right">${stops.length} active${stops.length > 0 ? ' · ' + stops.map((t) => fmtPrice(t.triggerPrice)).join(', ') : ''}</td>
         </tr>`
         // Auto-fill the form from the first position with an active stop
-        if (stops.length > 0 && !state.autoPrice) {
+        if (stops.length > 0) {
           el.symbol.value = pos.symbol
           el.side.value = pos.side
           el.size.value = String(pos.size)
           el.entryPrice.value = String(pos.entryPrice)
           el.triggerPrice.value = String(stops[0].triggerPrice)
+          // Real trader data overrides presets — switch out of preset mode so
+          // the live values drive the analysis, not a stale pinned preset.
+          state.autoPrice = false
+          state.selectedCommit = null
         }
       }
       html += `</tbody></table>`
@@ -761,13 +765,14 @@ function renderTraderState(ts) {
   }
 
   el.bookMeta.innerHTML = html
-  // Load the book for the first position's symbol so analysis runs immediately
+  // Load (or reload) the book for the first position's symbol so analysis runs
+  // against live book data for that exact market — never a stale preset book.
   if (ts.subaccounts[0]?.positions?.[0]) {
     const firstSym = ts.subaccounts[0].positions[0].symbol
     if (el.symbol.value !== firstSym) {
       el.symbol.value = firstSym
-      loadLiveBook()
     }
+    loadLiveBook()
   }
 }
 
