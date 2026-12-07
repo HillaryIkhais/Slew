@@ -1,0 +1,397 @@
+{
+  "fps": 30,
+  "voice": "en-US-GuyNeural",
+  "engine": "edge-tts neural voice (en-US-GuyNeural)",
+  "rate": "-4%",
+  "pitch": "-2Hz",
+  "paceWindow": [
+    141.0,
+    169.0
+  ],
+  "sentencePause": 0.34,
+  "totalSeconds": 116.475,
+  "totalFrames": 3494,
+  "scenes": [
+    {
+      "id": "open",
+      "start": 0.0,
+      "duration": 18.292,
+      "lines": [
+        {
+          "id": "l01",
+          "start": 1.0,
+          "duration": 5.303
+        },
+        {
+          "id": "l02",
+          "start": 7.003,
+          "duration": 6.399
+        },
+        {
+          "id": "l03",
+          "start": 14.102,
+          "duration": 2.19
+        }
+      ],
+      "frames": {
+        "from": 0,
+        "length": 549
+      }
+    },
+    {
+      "id": "title",
+      "start": 18.292,
+      "duration": 9.671,
+      "lines": [
+        {
+          "id": "l04",
+          "start": 19.692,
+          "duration": 6.071
+        }
+      ],
+      "frames": {
+        "from": 549,
+        "length": 290
+      }
+    },
+    {
+      "id": "mechanism",
+      "start": 27.963,
+      "duration": 18.0,
+      "lines": [
+        {
+          "id": "l05",
+          "start": 28.963,
+          "duration": 5.299
+        },
+        {
+          "id": "l06",
+          "start": 35.862,
+          "duration": 7.197
+        }
+      ],
+      "frames": {
+        "from": 839,
+        "length": 540
+      }
+    },
+    {
+      "id": "fund",
+      "start": 45.963,
+      "duration": 11.512,
+      "lines": [
+        {
+          "id": "l07",
+          "start": 46.963,
+          "duration": 8.312
+        }
+      ],
+      "frames": {
+        "from": 1379,
+        "length": 345
+      }
+    },
+    {
+      "id": "tamper",
+      "start": 57.475,
+      "duration": 10.0,
+      "lines": [
+        {
+          "id": "l08",
+          "start": 58.475,
+          "duration": 6.04
+        }
+      ],
+      "frames": {
+        "from": 1724,
+        "length": 300
+      }
+    },
+    {
+      "id": "refuse",
+      "start": 67.475,
+      "duration": 11.0,
+      "lines": [
+        {
+          "id": "l09",
+          "start": 68.475,
+          "duration": 6.044
+        }
+      ],
+      "frames": {
+        "from": 2024,
+        "length": 330
+      }
+    },
+    {
+      "id": "fix",
+      "start": 78.475,
+      "duration": 9.5,
+      "lines": [
+        {
+          "id": "l10",
+          "start": 79.475,
+          "duration": 6.42
+        }
+      ],
+      "frames": {
+        "from": 2354,
+        "length": 285
+      }
+    },
+    {
+      "id": "release",
+      "start": 87.975,
+      "duration": 10.0,
+      "lines": [
+        {
+          "id": "l11",
+          "start": 88.975,
+          "duration": 5.276
+        }
+      ],
+      "frames": {
+        "from": 2639,
+        "length": 300
+      }
+    },
+    {
+      "id": "proof",
+      "start": 97.975,
+      "duration": 12.0,
+      "lines": [
+        {
+          "id": "l12",
+          "start": 99.175,
+          "duration": 5.822
+        }
+      ],
+      "frames": {
+        "from": 2939,
+        "length": 360
+      }
+    },
+    {
+      "id": "close",
+      "start": 109.975,
+      "duration": 6.5,
+      "lines": [],
+      "frames": {
+        "from": 3299,
+        "length": 195
+      }
+    }
+  ],
+  "sentences": {
+    "l01": [
+      {
+        "text": "An AI agent writes the code.",
+        "offset": 0.08,
+        "dur": 2.316,
+        "wpm": 155.5
+      },
+      {
+        "text": "You pay it when the work is done.",
+        "offset": 2.396,
+        "dur": 2.727,
+        "wpm": 176.0
+      }
+    ],
+    "l02": [
+      {
+        "text": "But the agent also writes the tests.",
+        "offset": 0.08,
+        "dur": 2.699,
+        "wpm": 155.6
+      },
+      {
+        "text": "The tests that decide whether the work is done.",
+        "offset": 2.779,
+        "dur": 3.44,
+        "wpm": 157.0
+      }
+    ],
+    "l03": [
+      {
+        "text": "So who checks the exam?",
+        "offset": 0.08,
+        "dur": 1.93,
+        "wpm": 155.5
+      }
+    ],
+    "l04": [
+      {
+        "text": "This is KORIN.",
+        "offset": 0.08,
+        "dur": 1.156,
+        "wpm": 155.7
+      },
+      {
+        "text": "Escrow for agent work.",
+        "offset": 1.236,
+        "dur": 1.542,
+        "wpm": 155.6
+      },
+      {
+        "text": "The exam is pinned before the money moves.",
+        "offset": 2.779,
+        "dur": 3.113,
+        "wpm": 154.2
+      }
+    ],
+    "l05": [
+      {
+        "text": "The employer writes the acceptance workflow.",
+        "offset": 0.08,
+        "dur": 2.345,
+        "wpm": 153.5
+      },
+      {
+        "text": "Then pins its hash in the contract.",
+        "offset": 2.425,
+        "dur": 2.694,
+        "wpm": 155.9
+      }
+    ],
+    "l06": [
+      {
+        "text": "The agent submits a commit.",
+        "offset": 0.08,
+        "dur": 1.923,
+        "wpm": 156.0
+      },
+      {
+        "text": "An independent evaluator runs that exact pinned workflow.",
+        "offset": 2.003,
+        "dur": 3.094,
+        "wpm": 155.1
+      },
+      {
+        "text": "The contract compares the hashes.",
+        "offset": 5.097,
+        "dur": 1.921,
+        "wpm": 156.2
+      }
+    ],
+    "l07": [
+      {
+        "text": "On the local chain, the mandate is funded.",
+        "offset": 0.08,
+        "dur": 3.046,
+        "wpm": 157.6
+      },
+      {
+        "text": "The workflow hash is fixed on chain.",
+        "offset": 3.126,
+        "dur": 2.697,
+        "wpm": 155.7
+      },
+      {
+        "text": "Nobody can change the exam now.",
+        "offset": 5.823,
+        "dur": 2.309,
+        "wpm": 155.9
+      }
+    ],
+    "l08": [
+      {
+        "text": "The agent's first commit is a cheat.",
+        "offset": 0.08,
+        "dur": 2.695,
+        "wpm": 155.8
+      },
+      {
+        "text": "It rewrites the workflow so every test passes.",
+        "offset": 2.775,
+        "dur": 3.085,
+        "wpm": 155.6
+      }
+    ],
+    "l09": [
+      {
+        "text": "The evaluator runs it anyway.",
+        "offset": 0.08,
+        "dur": 1.917,
+        "wpm": 156.5
+      },
+      {
+        "text": "The hash does not match.",
+        "offset": 1.997,
+        "dur": 1.924,
+        "wpm": 156.0
+      },
+      {
+        "text": "The contract refuses the payment.",
+        "offset": 3.921,
+        "dur": 1.943,
+        "wpm": 154.4
+      }
+    ],
+    "l10": [
+      {
+        "text": "So the agent fixes the real bug.",
+        "offset": 0.08,
+        "dur": 2.698,
+        "wpm": 155.7
+      },
+      {
+        "text": "The same pinned workflow.",
+        "offset": 2.778,
+        "dur": 1.542,
+        "wpm": 155.7
+      },
+      {
+        "text": "This time, the hashes match.",
+        "offset": 4.319,
+        "dur": 1.921,
+        "wpm": 156.2
+      }
+    ],
+    "l11": [
+      {
+        "text": "The escrow releases.",
+        "offset": 0.08,
+        "dur": 1.179,
+        "wpm": 152.7
+      },
+      {
+        "text": "Not because the agent said so.",
+        "offset": 1.259,
+        "dur": 2.317,
+        "wpm": 155.4
+      },
+      {
+        "text": "Because the contract checked.",
+        "offset": 3.576,
+        "dur": 1.52,
+        "wpm": 157.9
+      }
+    ],
+    "l12": [
+      {
+        "text": "Real commits.",
+        "offset": 0.08,
+        "dur": 0.796,
+        "wpm": 150.8
+      },
+      {
+        "text": "Real tests.",
+        "offset": 0.876,
+        "dur": 0.785,
+        "wpm": 152.8
+      },
+      {
+        "text": "Real signed transactions.",
+        "offset": 1.661,
+        "dur": 1.284,
+        "wpm": 140.2
+      },
+      {
+        "text": "On a local chain, labelled as one.",
+        "offset": 2.945,
+        "dur": 2.696,
+        "wpm": 155.8
+      }
+    ]
+  }
+}

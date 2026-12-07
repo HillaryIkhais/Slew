@@ -1,0 +1,90 @@
+{
+  "voice": "bf_emma",
+  "speed": 0.85,
+  "clips": [
+    {
+      "id": "l01",
+      "text": "An AI agent writes the code. You pay it when the work is done.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l01.wav",
+      "duration": 3.1,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l02",
+      "text": "But the agent also writes the tests, that decide whether the work is done.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l02.wav",
+      "duration": 3.4,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l03",
+      "text": "So who checks the exam?",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l03.wav",
+      "duration": 1.725,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l04",
+      "text": "KORIN. Escrow for agent work, where the exam is pinned before the money moves.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l04.wav",
+      "duration": 4.125,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l05",
+      "text": "The employer writes the acceptance workflow, then pins its hash in the contract.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l05.wav",
+      "duration": 3.675,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l06",
+      "text": "The agent submits a commit. An independent evaluator runs that exact pinned workflow. The contract compares the hashes.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l06.wav",
+      "duration": 5.55,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l07",
+      "text": "On the local chain, the mandate is funded, and the workflow hash is fixed on chain. Nobody can change the exam now.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l07.wav",
+      "duration": 5.05,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l08",
+      "text": "The agent's first commit is a cheat. It rewrites the workflow so every test passes.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l08.wav",
+      "duration": 4.375,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l09",
+      "text": "The evaluator runs it anyway. The hash does not match. The contract refuses the payment.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l09.wav",
+      "duration": 4.15,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l10",
+      "text": "So the agent fixes the real bug. Same pinned workflow. This time, the hashes match.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l10.wav",
+      "duration": 4.25,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l11",
+      "text": "The escrow releases. Not because the agent said so. Because the contract checked.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l11.wav",
+      "duration": 3.825,
+      "sampleRate": 24000
+    },
+    {
+      "id": "l12",
+      "text": "Real commits. Real tests. Real signed transactions. On a local chain, labelled as one.",
+      "file": "/Users/ikhaisoshuare/Downloads/HOBBY/gapline/film/public/korin/voice/l12.wav",
+      "duration": 4.0,
+      "sampleRate": 24000
+    }
+  ]
+}
