@@ -62,7 +62,7 @@ export const isBackbeat = (frame: number, tolerance = 1): boolean =>
 //   gap        the position is bigger than the ladder - the failure
 //   mechanism  SLEW walks the book inside the slippage band - the mechanism
 //   action     a trader sets the position and the band - the real action
-//   verdict    PARTIAL EXIT, 94.5% exposed - the proof
+//   verdict    NOTHING FILLS, 94.5% exposed - the proof
 //   contrast   the same tool on a deep market - the proof, held
 //   audit      39.6% of markets would not fully fill - the systemic proof
 //   ledger     56 measured markets, one row each - the evidence
@@ -71,18 +71,18 @@ export const isBackbeat = (frame: number, tolerance = 1): boolean =>
 //   endcard    where to find it - the close
 // ---------------------------------------------------------------------------
 const SCENE_ENDS = {
-  alarm: backbeatFrame(8), //  252    8.4 s  (scene ~8.4s, voice 7.4s)
-  stair: backbeatFrame(16), //  488   16.3 s  (scene ~7.9s, voice 6.3s)
-  gap: backbeatFrame(26), //  783   26.1 s  (scene ~9.8s, voice 8.2s)
-  mechanism: backbeatFrame(35), // 1048   34.9 s  (scene ~8.8s, voice 7.6s)
-  action: backbeatFrame(44), // 1314   43.8 s  (scene ~8.9s, voice 7.6s)
-  verdict: backbeatFrame(54), // 1609   53.6 s  (scene ~9.8s, voice 8.2s)
-  contrast: backbeatFrame(66), // 1963   65.4 s  (scene ~11.8s, voice 10.2s)
-  audit: backbeatFrame(80), // 2376   79.2 s  (scene ~13.8s, voice 12.0s)
-  ledger: backbeatFrame(93), // 2760   92.0 s  (scene ~12.8s, voice 11.4s)
-  proposal: 3222, // 3222  107.4 s  (scene ~15.4s, voice 14.5s)
-  payoff: 3528, // 3528  117.6 s  (scene ~10.2s, voice 9.3s)
-  endcard: 3860, // 3860  128.7 s  (scene ~11.1s, voice 10.2s)
+  alarm: backbeatFrame(11), //  340   11.3 s
+  stair: backbeatFrame(22), //  665   22.2 s
+  gap: backbeatFrame(39), // 1166   38.9 s
+  mechanism: backbeatFrame(55), // 1639   54.6 s
+  action: backbeatFrame(66), // 1963   65.4 s
+  verdict: backbeatFrame(82), // 2435   81.2 s
+  contrast: 2965, // 2965   98.8 s
+  audit: 3585, // 3585  119.5 s
+  ledger: 4097, // 4097  136.6 s
+  proposal: 4647, // 4647  154.9 s
+  payoff: 5073, // 5073  169.1 s
+  endcard: 5462, // 5462  182.1 s
 };
 
 export type SceneName = keyof typeof SCENE_ENDS;

@@ -19,7 +19,7 @@ Total ~182.1 s @ 30fps. Pauses: sentences ~300 ms; transitions/key reveals ~450 
 - **Pauses:** after sentences ~300 ms; before/after key point ~450 ms; scene pad ~0.45s in + trailing silence.
 
 ## gap  [22.2s → 38.9s | scene 16.7s; voice 22.6→38.3]
-- **On screen:** METADAO recorded book; X% can absorb, Y% UNCOVERED; contracts; scattered across levels; liquidation.
+- **On screen:** METADAO recorded book; X% inside band (not enough to fill in full); Y% UNCOVERED; contracts; scattered; liquidation.
 - **Narration:** On this real METADAO stop, coverage inside the band is only five point five percent. The order can't fill in full. The full position would stay exposed. And exposure to liquidation isn't something you want discovering after the trigger.
 - **Delivery:** Serious. Slow on numbers. Pause before 'full position would stay exposed.' Key reveal.
 - **Emphasis:** five point five percent, nothing fills, full position, liquidation
@@ -40,7 +40,7 @@ Total ~182.1 s @ 30fps. Pauses: sentences ~300 ms; transitions/key reveals ~450 
 - **Pauses:** after sentences ~300 ms; before/after key point ~450 ms; scene pad ~0.45s in + trailing silence.
 
 ## verdict  [65.4s → 81.2s | scene 15.7s; voice 65.9→80.3]
-- **On screen:** Result: 94.5% no book under it; 5.5% can exit inside band; coverage; boundary; exposed; contracts.
+- **On screen:** NOTHING FILLS badge; 94.5% no book under it; coverage not 100%; under IOC nothing would fill; boundary; exposed; contracts.
 - **Narration:** The result for this stop. Ninety-four point five percent has no book under it. Only five point five percent can exit inside the band. Coverage isn't one hundred. Under IOC, nothing would fill.
 - **Delivery:** Confident + concrete. Slow on percentages. Pause before verdict. Calm proof.
 - **Emphasis:** ninety-four point five percent, five point five percent, nothing would fill

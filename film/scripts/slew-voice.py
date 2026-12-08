@@ -66,7 +66,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--voice", default="am_michael")
     ap.add_argument("--speed", type=float, default=0.78)
-    ap.add_argument("--pause", type=float, default=0.28)
+    ap.add_argument("--pause", type=float, default=0.30)
     args = ap.parse_args()
 
     dump_path = os.path.join(FILM, "out", "timing-dump.json")

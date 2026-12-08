@@ -40,5 +40,5 @@
 
 ## Rejected claims (not in script; no TTS invention)
 
-- No partial-fill claim (Phoenix stops are IOC all-or-none per repo line 58; formerly-stale repo lines 5/25 corrected; now consistent).
+- No partial-fill claim (Phoenix stops are IOC all-or-none per repo line 58; repo lines 5/25 saying partial are stale — **flag for doc cleanup**).
 - No on-chain recording of fills/slippage; no auto-execution.

@@ -21,10 +21,10 @@ say = {l["scene"]: l["text"] for l in json.load(open(os.path.join(FILM, "narrati
 SCREEN = {
     "alarm": "A stop triggers on a leveraged perp; chart crossing; heading 'Your stop triggered. The position is still open.'",
     "stair": "Real recorded Phoenix L2 ladder; every price + liquidity level; real market; source tag.",
-    "gap": "METADAO recorded book; X% can absorb, Y% UNCOVERED; contracts; scattered across levels; liquidation.",
+    "gap": "METADAO recorded book; X% inside band (not enough to fill in full); Y% UNCOVERED; contracts; scattered; liquidation.",
     "mechanism": "Depth ladder inside slippage band; trigger; steps; levels in band; size below; avg fill; 'SLEW walks the live book inside your slippage band.'",
     "action": "Depth render; heading 'One position. One band. One live book.'; live product; no credentials/signing.",
-    "verdict": "Result: 94.5% no book under it; 5.5% can exit inside band; coverage; boundary; exposed; contracts.",
+    "verdict": "NOTHING FILLS badge; 94.5% no book under it; coverage not 100%; under IOC nothing would fill; boundary; exposed; contracts.",
     "contrast": "Side-by-side BTC (deep, full) vs METADAO (thin); same trigger + size + 1% band; $50,000; only depth changed; Solana slots.",
     "audit": "Market-wide audit; 24.4% wouldn't fully fill; $500K; counts full/partial/none; markets; $50k + 1%; recorded run; bad pick or systemic?",
     "ledger": "Table: every measurable market, same method; 41 with books of 56; reproducible; Phoenix public REST; no signed orders.",
