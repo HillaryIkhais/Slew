@@ -378,7 +378,7 @@ export const GapScene: React.FC = () => {
             }}
           >
             <Tag tone="good">
-              {(coverage * 100).toFixed(1)}% — {fmtQty(META_FACTS.executable)} contracts the book can absorb
+              {(coverage * 100).toFixed(1)}% inside band — not enough to fill in full
             </Tag>
             <Tag tone="bad">
               {fmtQty(META_FACTS.exposed)} contracts with no book under them

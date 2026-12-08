@@ -275,7 +275,7 @@ export const VerdictScene: React.FC = () => {
               letterSpacing: 0.4,
             }}
           >
-            PARTIAL EXIT
+            NOTHING FILLS
           </div>
         </div>
 
