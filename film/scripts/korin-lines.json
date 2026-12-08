@@ -1,0 +1,50 @@
+[
+  {
+    "id": "l01",
+    "text": "An AI agent writes the code. You pay it when the work is done."
+  },
+  {
+    "id": "l02",
+    "text": "But the agent also writes the tests. The tests that decide whether the work is done."
+  },
+  {
+    "id": "l03",
+    "text": "So who checks the exam?"
+  },
+  {
+    "id": "l04",
+    "text": "KORIN. Escrow for agent work. The exam is pinned before the money moves."
+  },
+  {
+    "id": "l05",
+    "text": "The employer writes the acceptance workflow. Then pins its hash in the contract."
+  },
+  {
+    "id": "l06",
+    "text": "The agent submits a commit. An independent evaluator runs that exact pinned workflow. The contract compares the hashes."
+  },
+  {
+    "id": "l07",
+    "text": "On the local chain, the mandate is funded. The workflow hash is fixed on chain. Nobody can change the exam now."
+  },
+  {
+    "id": "l08",
+    "text": "The agent's first commit is a cheat. It rewrites the workflow so every test passes."
+  },
+  {
+    "id": "l09",
+    "text": "The evaluator runs it anyway. The hash does not match. The contract refuses the payment."
+  },
+  {
+    "id": "l10",
+    "text": "So the agent fixes the real bug. The same pinned workflow. This time, the hashes match."
+  },
+  {
+    "id": "l11",
+    "text": "The escrow releases. Not because the agent said so. Because the contract checked."
+  },
+  {
+    "id": "l12",
+    "text": "Real commits. Real tests. Real signed transactions. On a local chain, labelled as one."
+  }
+]

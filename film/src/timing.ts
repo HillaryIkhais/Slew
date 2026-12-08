@@ -21,7 +21,7 @@ export const AUDIO_TRIM = 0;
 
 /** The soundtrack's level in the master: a bed under the narration, not a
  *  competing track. The voice is the point; the music only sets the floor. */
-export const MUSIC_VOLUME = 0.1;
+export const MUSIC_VOLUME = 0.04;
 
 /** The film is cut to the beat. */
 export const BEAT_SYNCED = true;

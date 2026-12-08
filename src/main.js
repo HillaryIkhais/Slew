@@ -228,7 +228,7 @@ async function runAudit() {
   try {
     const result = await runExitabilityAudit(client, {
       notionalUsd: 50000,
-      slippageCap: 0.01,
+      slippageCap: 0.10,
       concurrency: 3,
     })
     renderAudit(result, { live: true })
