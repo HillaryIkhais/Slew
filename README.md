@@ -2,12 +2,12 @@
 
 You set a stop-loss on Phoenix expecting it to close your position when the trigger price is hit. It does not always work that way.
 
-Phoenix submits stop-losses as market orders with a slippage cap (default 10%). When the order book lacks enough liquidity inside that band, only part of your position fills — or none of it. The rest stays exposed to liquidation while you believe you are protected.
+Phoenix submits stop-losses as Immediate-or-Cancel market orders with a slippage cap (default 10%). When the order book can't absorb the full position inside that band, the order is cancelled. Nothing fills. Your full position stays exposed to liquidation while you believe you are protected.
 
 ## Demo videos
 
 - **Product walkthrough — 2:03.** `demo/slew-product-demo.mp4`. Playwright drives the real UI against live Phoenix public data: a thin market, a deep market, the recorded market-wide audit, and the unsigned corrective proposal. Every scene is gated by a DOM assertion; the narration is generated locally, not a synthetic market.
-- **Story film — 2:09.** `demo/slew-film.mp4`. A Remotion film built from the same recorded books and audit, with the exit-depth mechanism drawn as an instrument. Source: `film/`. Narration: local neural Kokoro (`am_michael`, 0.72×, sentence-paused), music bed ducked under the voice; captions-safe on-screen `PROPOSAL — NOT SIGNED, NOT SENT`. Audio levels measured; see `EVIDENCE.md`.
+- **Story film — 3:02.** `demo/slew-film.mp4`. A Remotion film built from the same recorded books and audit, with the exit-depth mechanism drawn as an instrument. Source: `film/`. Narration: local neural Kokoro (`am_michael`, 0.78×, sentence-paused), music bed ducked under the voice; captions-safe on-screen `PROPOSAL — NOT SIGNED, NOT SENT`. Audio levels measured; see `EVIDENCE.md`.
 
 Both artifacts use recorded live data with Solana slots shown. The corrective order is labelled **PROPOSAL — NOT SIGNED, NOT SENT** everywhere it appears.
 
@@ -22,7 +22,7 @@ Both artifacts use recorded live data with Solana slots shown. The corrective or
 
 ## What is happening today
 
-A trader holds a leveraged perpetual position and attaches a stop-loss at 5% below entry. The stop triggers. The order book has thinned since the position was opened. The market order slips past the slippage floor and only part of the size executes. The trader walks away thinking they are out; they are still holding a fraction of the position, now closer to liquidation than before.
+A trader holds a leveraged perpetual position and attaches a stop-loss at 5% below entry. The stop triggers. The order book has thinned since the position was opened. With immediate-or-cancel semantics, if the market can't absorb the full size inside the slippage floor, nothing fills. The trader walks away thinking they are out; they are still holding the full position, now closer to liquidation than before.
 
 ## Who experiences this
 

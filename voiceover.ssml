@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US">
+<voice name="am_michael">
+<!-- scene: alarm -->
+<p>Leveraged perps can move violently.<break time="300ms"/>You attach a stop.<break time="300ms"/>It triggers.<break time="300ms"/>But <emphasis level="moderate">triggered</emphasis> doesn't always mean your position is <emphasis level="moderate">closed</emphasis>.</p>
+<break time="450ms"/>
+<!-- scene: stair -->
+<p>On <emphasis level="moderate">Phoenix</emphasis>, your stop needs enough liquidity inside its <emphasis level="moderate">slippage band</emphasis>.<break time="300ms"/>If it can't fill in full, Phoenix says <emphasis level="moderate">immediate or cancel</emphasis>.<break time="300ms"/><emphasis level="moderate">Nothing fills</emphasis>.</p>
+<break time="450ms"/>
+<!-- scene: gap -->
+<p>On this real METADAO stop, coverage inside the band is only <emphasis level="moderate">five point five percent</emphasis>.<break time="300ms"/>The order can't fill in full.<break time="300ms"/>The <emphasis level="moderate">full position</emphasis> would stay exposed.<break time="300ms"/>And exposure to <emphasis level="moderate">liquidation</emphasis> isn't something you want discovering after the trigger.</p>
+<break time="450ms"/>
+<!-- scene: mechanism -->
+<p>That's why we built <emphasis level="moderate">SLEW</emphasis>.<break time="300ms"/>It checks the <emphasis level="moderate">live Phoenix order book</emphasis> against your <emphasis level="moderate">actual size</emphasis>, trigger, and <emphasis level="moderate">slippage</emphasis>.<break time="300ms"/>No spreadsheet.<break time="300ms"/>No guessing.<break time="300ms"/>Just whether your stop would really close.</p>
+<break time="450ms"/>
+<!-- scene: action -->
+<p>You bring <emphasis level="moderate">one position</emphasis> and <emphasis level="moderate">one execution constraint</emphasis>.<break time="300ms"/>SLEW reads one live Phoenix book, walks the bids inside your slippage floor, and returns a <emphasis level="moderate">straight answer</emphasis>.</p>
+<break time="450ms"/>
+<!-- scene: verdict -->
+<p>The result for this stop.<break time="300ms"/><emphasis level="moderate">Ninety-four point five percent</emphasis> has no book under it.<break time="300ms"/>Only <emphasis level="moderate">five point five percent</emphasis> can exit inside the band.<break time="300ms"/>Coverage isn't one hundred.<break time="300ms"/>Under IOC, <emphasis level="moderate">nothing would fill</emphasis>.</p>
+<break time="450ms"/>
+<!-- scene: contrast -->
+<p>One triggered stop.<break time="300ms"/>Same size.<break time="300ms"/>Same one percent band.<break time="300ms"/><emphasis level="moderate">BTC</emphasis> can absorb it.<break time="300ms"/><emphasis level="moderate">METADAO</emphasis> can barely absorb anything.<break time="300ms"/>The market didn't change your stop.<break time="300ms"/><emphasis level="moderate">Only the depth changed</emphasis>.</p>
+<break time="450ms"/>
+<!-- scene: audit -->
+<p>One bad pick doesn't prove the problem.<break time="300ms"/>We checked <emphasis level="moderate">every Phoenix market</emphasis> we could measure.<break time="300ms"/><emphasis level="moderate">Twenty-four point four percent</emphasis> wouldn't fully fill.<break time="300ms"/><emphasis level="moderate">Five hundred thousand dollars</emphasis> would remain exposed.<break time="300ms"/>Fifty thousand dollar test.<break time="300ms"/>One percent band.<break time="300ms"/>Real slots.</p>
+<break time="450ms"/>
+<!-- scene: ledger -->
+<p>Every measurable market gets measured the same way.<break time="300ms"/>Forty-one markets with books, out of fifty-six checked.<break time="300ms"/><emphasis level="moderate">No invented fills</emphasis>.<break time="300ms"/><emphasis level="moderate">No fake signatures</emphasis>.<break time="300ms"/>Just Phoenix public data, <emphasis level="moderate">reproducible</emphasis>.</p>
+<break time="450ms"/>
+<!-- scene: proposal -->
+<p>SLEW doesn't place the trade.<break time="300ms"/>It shows the corrective order you would need.<break time="300ms"/><emphasis level="moderate">Reduce only</emphasis>.<break time="300ms"/>Built around what your stop couldn't close.<break time="300ms"/>Proposal, <emphasis level="moderate">not signed</emphasis>.<break time="300ms"/>Proposal, <emphasis level="moderate">not sent</emphasis>.<break time="300ms"/><emphasis level="moderate">You stay in control</emphasis>.</p>
+<break time="450ms"/>
+<!-- scene: payoff -->
+<p>The point isn't a fancier stop.<break time="300ms"/>It's <emphasis level="moderate">knowing whether your exit is real</emphasis> before you need it.<break time="300ms"/>A <emphasis level="moderate">triggered stop</emphasis> can still leave you exposed.<break time="300ms"/>SLEW shows you <emphasis level="moderate">whether the market can fill it</emphasis>.<break time="300ms"/>And what to do about it.</p>
+<break time="450ms"/>
+<!-- scene: endcard -->
+<p><emphasis level="moderate">SLEW</emphasis>.<break time="300ms"/>Built on <emphasis level="moderate">Solana</emphasis>.<break time="300ms"/>Reading <emphasis level="moderate">Phoenix</emphasis>.<break time="300ms"/><emphasis level="moderate">Stop losses don't always close</emphasis>.<break time="300ms"/>Know before you need it.<break time="300ms"/>Open source.</p>
+<break time="450ms"/>
+</voice>
+</speak>
